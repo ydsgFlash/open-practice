@@ -10,7 +10,7 @@ python3 scripts/standalone.py docs "$out/assets/practice.html"
 cp docs/icons/icon-192.png "$out/res/drawable-nodpi/icon.png"
 "$bt/aapt2" compile --dir "$out/res" -o "$out/res.zip"
 "$bt/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A "$out/assets" -o "$out/app.apk" "$out/res.zip"
-javac -source 8 -target 8 -bootclasspath "$platform" -d "$out/classes" android/MainActivity.java
+javac --release 8 -classpath "$platform" -d "$out/classes" android/MainActivity.java
 jar cf "$out/classes.jar" -C "$out/classes" .
 "$bt/d8" --lib "$platform" --min-api 26 --output "$out/dex" "$out/classes.jar"
 (cd "$out/dex" && zip -q "$out/app.apk" classes.dex)
