@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#173e35">
+  <meta name="description" content="多科目题库，按整套或专题练习，作答后查看详细解析。">
+  <title>Open Practice 刷题室</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#papers" aria-label="Open Practice 刷题室首页"><span class="brand-icon">{ }</span><span>Open Practice 刷题室<small>开放题库</small></span></a>
+      <nav aria-label="主要导航">
+        <a href="#papers" data-nav="papers"><span class="nav-icon">▤</span>整套练习</a>
+        <a href="#topics" data-nav="topics"><span class="nav-icon">⌘</span>专题练习</a>
+        <a href="#wrong" data-nav="wrong"><span class="nav-icon">↺</span>错题本<span id="wrong-count" class="nav-count"></span></a>
+        <a href="#saved" data-nav="saved"><span class="nav-icon">☆</span>收藏夹<span id="saved-count" class="nav-count"></span></a>
+      </nav>
+      <div class="side-bottom"><div class="mini-progress"><span>已练习</span><strong id="all-progress">0 / 0</strong></div><div class="thin-bar"><i id="all-progress-bar"></i></div><p>练习进度保存在当前浏览器</p><button class="text-btn" id="data-options">管理进度</button></div>
+    </aside>
+    <div class="body-area">
+      <header class="topbar"><button id="menu-btn" class="icon-button" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 整套练习</div><label class="bank-picker">题库 <select id="bank-picker" aria-label="选择题库"></select></label></header>
+      <main id="main" tabindex="-1"><div class="loading">正在载入题库…</div></main>
+      <footer class="site-footer">Open Practice</footer>
+    </div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button primary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空全部练习进度</button></dialog>
+  
+  <script type="module" src="start.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "title": "数据结构入门",
+  "codeLabel": "伪代码",
+  "papers": [
+    {
+      "id": "basics",
+      "title": "树与队列入门练习",
+      "year": "原创示例",
+      "kind": "基础练习"
+    }
+  ],
+  "topics": [
+    {
+      "id": "trees",
+      "title": "二叉树",
+      "description": "遍历与二叉搜索树",
+      "icon": "T"
+    },
+    {
+      "id": "queues",
+      "title": "队列",
+      "description": "先进先出与操作顺序",
+      "icon": "Q"
+    }
+  ],
+  "questions": [
+    {
+      "id": "ds-1",
+      "paper": "basics",
+      "no": "1",
+      "type": "choice",
+      "title": "二叉搜索树的中序遍历",
+      "topics": [
+        "trees"
+      ],
+      "stem": "向空二叉搜索树依次插入 8、3、10、6，中序遍历的结果是什么？",
+      "answer": 1,
+      "explanation": [
+        {
+          "title": "解题思路",
+          "text": "6 大于 3 且小于 8，成为 3 的右孩子。中序按照左子树、根、右子树访问，所以先访问 3、6，再访问 8、10。"
+        }
+      ],
+      "options": [
+        "8 3 6 10",
+        "3 6 8 10",
+        "3 8 6 10",
+        "10 8 6 3"
+      ]
+    },
+    {
+      "id": "ds-2",
+      "paper": "basics",
+      "no": "2",
+      "type": "judgment",
+      "title": "判断队首元素",
+      "topics": [
+        "queues"
+      ],
+      "stem": "空队列先后入队 A、B，出队一次后再入队 C。此时队首是 B。",
+      "answer": 0,
+      "explanation": [
+        {
+          "title": "解题思路",
+          "text": "先入队的 A 已经出队，队列从头到尾为 B、C。入队只改变队尾，所以下一次出队的是 B。"
+        }
+      ],
+      "options": [
+        "正确",
+        "错误"
+      ]
+    },
+    {
+      "id": "ds-3",
+      "paper": "basics",
+      "no": "3",
+      "type": "output",
+      "title": "模拟队列的输出",
+      "topics": [
+        "queues"
+      ],
+      "stem": "队列初始为空。按执行顺序，每行写下一个输出。",
+      "answer": "4\n7",
+      "explanation": [
+        {
+          "title": "解题思路",
+          "text": "第一次出队时顺序是 4、7，所以打印 4。加入 2 后顺序是 7、2，第二次打印 7。"
+        }
+      ],
+      "code": "enqueue(4)\nenqueue(7)\nprint(dequeue())\nenqueue(2)\nprint(dequeue())"
+    },
+    {
+      "id": "ds-4",
+      "paper": "basics",
+      "no": "4",
+      "type": "blanks",
+      "title": "二叉树结点计数",
+      "topics": [
+        "trees"
+      ],
+      "stem": "补全递归函数。空树返回 0，每个非空结点计数一次。",
+      "code": "count(t):\n    if t is null: return [[1]]\n    return [[2]] + count(t.left) + count(t.right)",
+      "answer": [
+        "0",
+        "1"
+      ],
+      "explanation": [
+        {
+          "title": "递归的两部分",
+          "text": "空树没有结点，返回 0。对于非空树，左右子树的计数之和只包含后代，因此还要加 1 计入根结点。"
+        }
+      ]
+    },
+    {
+      "id": "ds-5",
+      "paper": "basics",
+      "no": "5",
+      "type": "design",
+      "title": "按层访问二叉树",
+      "topics": [
+        "trees",
+        "queues"
+      ],
+      "stem": "给定一棵二叉树的根结点，写出从上到下、每层从左到右输出结点值的伪代码。",
+      "reference": "levelOrder(root):\n    if root is null: return\n    enqueue(root)\n    while queue is not empty:\n        node = dequeue()\n        print(node.value)\n        if node.left is not null: enqueue(node.left)\n        if node.right is not null: enqueue(node.right)",
+      "explanation": [
+        {
+          "title": "为什么用队列",
+          "text": "当前层还没访问的结点在队首，新发现的孩子排到队尾。每次先加入左孩子，保证同层从左向右。每个结点恰好入队、出队各一次，时间复杂度为 O(n)。"
+        }
+      ]
+    }
+  ]
+}
