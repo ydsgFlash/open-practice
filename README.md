@@ -36,3 +36,11 @@ python -m http.server 8000 --directory docs
 ## 授权和题目来源
 
 网站代码与原创数据结构示例采用 MIT 许可证。贡献新题库时，请注明来源和可用范围。
+
+## 手机和离线使用
+
+通过 HTTPS 打开网站，点击页面底部「安装到桌面」。出现「本机已缓存题库」后可以断网启动、切换题库和刷题。发布新版本时请更新 docs/sw.js 中的缓存版本。浏览器可能清理设备存储，重要进度可定期导出。
+
+Android 8 或更新版本可使用独立 APK。Android 工作流会构建并验证签名，产物 OpenPractice-Android 中的 OpenPractice.apk 可直接安装。预览包使用每次构建生成的测试签名，正式分发时应使用自己的固定密钥签署 open-practice-unsigned.apk。安装包自带构建时的题库，本地进度独立于浏览器。
+
+也可以执行 `python3 scripts/standalone.py docs practice.html` 打包为单个离线网页。Android 原生包由 `bash android/build.sh` 构建，要求已安装 JDK、Android SDK 平台和 build-tools，并设置 ANDROID_HOME。

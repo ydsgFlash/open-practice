@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#173e35">
   <meta name="description" content="多科目题库，按整套或专题练习，作答后查看详细解析。">
   <title>Open Practice 刷题室</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -24,12 +26,14 @@
     <div class="body-area">
       <header class="topbar"><button id="menu-btn" class="icon-button" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 整套练习</div><label class="bank-picker">题库 <select id="bank-picker" aria-label="选择题库"></select></label></header>
       <main id="main" tabindex="-1"><div class="loading">正在载入题库…</div></main>
-      <footer class="site-footer">Open Practice</footer>
+      <footer class="site-footer"><button class="text-btn" id="mobile-install">安装到桌面</button><span id="offline-state" role="status">正在准备离线题库…</span></footer>
+      <dialog id="install-panel"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>安装到桌面</h2><p>Android 可在 Chrome 菜单中选择「添加到主屏幕」或「安装应用」。</p><p>iPhone 可在 Safari 的分享菜单中选择「添加到主屏幕」。</p><p>首次打开时保持联网，等页面显示「本机已缓存题库」再离线使用。</p></dialog>
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button primary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空全部练习进度</button></dialog>
   
+  <script type="module" src="mobile.mjs"></script>
   <script type="module" src="start.mjs"></script>
 </body>
 </html>

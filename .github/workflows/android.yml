@@ -1,0 +1,23 @@
+name: Build Android offline app
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', 'docs/**', 'scripts/standalone.py', '.github/workflows/android.yml']
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/check.mjs && bash android/build.sh
+      - name: Prepare installable preview
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/preview.p12" -storepass android -alias preview -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=Open Practice preview"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" sign --ks "$RUNNER_TEMP/preview.p12" --ks-pass pass:android --out build/OpenPractice.apk build/open-practice-unsigned.apk
+          "$signer" verify --verbose build/OpenPractice.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenPractice-Android
+          path: build/*.apk
