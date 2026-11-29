@@ -1,7 +1,7 @@
 // Bump this revision when releasing changes to the shell or question banks.
 const scope = self.registration.scope;
 const prefix = 'open-practice-' + new URL(scope).pathname + '-';
-const cacheName = prefix + 'mobile-1';
+const cacheName = prefix + 'mobile-2';
 const shell = ['index.html','app.js','start.mjs','banks.mjs','core.mjs','style.css',
   'mobile.mjs','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','banks/catalog.json'];
 self.addEventListener('install', event => event.waitUntil((async () => {

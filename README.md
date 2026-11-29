@@ -6,10 +6,10 @@
 
 | 想怎么用 | 下载 | 内置题库 |
 |---|---|---|
-| 在电脑或手机浏览器离线刷 OOP | [下载 OOP-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OOP-Offline.html) | OOP 共 6 套、154 题，另附 3 道数据结构示例 |
+| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 面向对象程序设计共 6 套、154 题，另附 3 道数据结构示例 |
 | 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 5 道原创数据结构示例，覆盖全部五种题型 |
 
-要复习 OOP，下载 HTML 后用浏览器打开文件，进入「整套练习」或「专题练习」即可开始。使用 APK 时，下载后点开安装，再从手机桌面打开。两个文件都自带题库，首次使用也可以离线。
+下载 HTML 后用浏览器打开文件，进入「整套练习」或「专题练习」即可开始。使用 APK 时，下载后点开安装，再从手机桌面打开。两个文件都自带题库，首次使用也可以离线。
 
 ## 本地运行
 
@@ -21,9 +21,9 @@ python -m http.server 8000 --directory docs
 
 ## 新增科目
 
-1. 复制 `docs/banks/ds.json` 为 `docs/banks/physics.json`，修改标题、试卷、专题和题目。
-2. 在 `docs/banks/catalog.json` 数组中添加 `{"id":"physics","title":"大学物理"}`。ID 和 JSON 文件名对应，使用字母、数字、下划线或短横线。
-3. 在项目根目录执行 `node scripts/check.mjs`（Node 18 或更新）。校验通过后刷新网页即可切换新题库，也可用 `?bank=physics` 直接打开。
+1. 复制 `docs/banks/ds.json` 为 `docs/banks/my-bank.json`，修改标题、试卷、专题和题目。
+2. 在 `docs/banks/catalog.json` 数组中添加 `{"id":"my-bank","title":"我的题库"}`。ID 和 JSON 文件名对应，使用字母、数字、下划线或短横线。
+3. 在项目根目录执行 `node scripts/check.mjs`（Node 18 或更新）。校验通过后刷新网页即可切换新题库，也可用 `?bank=my-bank` 直接打开。
 
 题库文件的 `papers`、`topics`、`questions` 均为数组。每道题的 `paper` 对应试卷 ID，`topics` 可对应多个专题。每个题目 ID 在本题库内唯一，发布后保持稳定可沿用用户进度。试卷内的题序与 questions 数组一致。每道题用 `explanation` 数组编写解析，每段含 `title` 和 `text`，可附 `code`。
 
@@ -66,7 +66,7 @@ python -m http.server 8000 --directory docs
 
 ## 授权和题目来源
 
-网站代码与原创数据结构示例采用 MIT 许可证。OOP 离线版内的课程试题沿用原资料的权利归属。贡献新题库时，请注明来源和可用范围。
+网站代码与原创数据结构示例采用 MIT 许可证。单文件离线版内的课程试题沿用原资料的权利归属。贡献新题库时，请注明来源和可用范围。
 
 ## 手机和离线使用
 

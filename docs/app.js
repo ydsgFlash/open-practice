@@ -305,7 +305,6 @@ function render() {
   document.querySelector('.shell').classList.remove('menu-open');
   document.getElementById('menu-btn').setAttribute('aria-expanded','false');
   window.scrollTo(0,0);
-  document.title=(view==='practice'?currentQuestion()?.title:view==='topic'?topicName(arg):'Open Practice')+' · '+bank.title;
 }
 root.addEventListener('click',async event=>{
   const button=event.target.closest('[data-copy]');
@@ -321,7 +320,7 @@ document.getElementById('data-options').onclick=()=>document.getElementById('pro
 document.getElementById('export-progress').onclick=()=>{
   const blob=new Blob([JSON.stringify({...progress,bankId},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download=bankId+'-练习进度.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  a.href=url;a.download='OpenPractice-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 document.getElementById('import-progress').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
