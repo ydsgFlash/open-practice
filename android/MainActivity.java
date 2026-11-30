@@ -50,13 +50,14 @@ public final class MainActivity extends Activity {
     }
     public final class OfflineFiles {
         @JavascriptInterface public void reopen() { runOnUiThread(() -> openQuiz()); }
-        @JavascriptInterface public void exportProgress(String json) {
-            if (json == null || json.length() > 4000000) return;
+        @JavascriptInterface public void exportJson(String json, String fileName) {
+            if (json == null || fileName == null) return;
             runOnUiThread(() -> {
+                if (pendingExport != null) return;
                 pendingExport = json;
                 Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json");
                 save.addCategory(Intent.CATEGORY_OPENABLE);
-                save.putExtra(Intent.EXTRA_TITLE,"OpenPractice-progress.json");
+                save.putExtra(Intent.EXTRA_TITLE,fileName);
                 startActivityForResult(save, 2);
             });
         }

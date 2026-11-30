@@ -1,3 +1,5 @@
+import { createBankManager, createQuestionEditor, gradingChanged } from './bank-editor.mjs';
+import { examStorageKey } from './exam.mjs';
 import { validateBank, validateCatalog } from './banks.mjs';
 import { readDocx } from './docx.mjs';
 import { recognizeQuestions } from './question-import.mjs';
@@ -51,33 +53,66 @@ async function startLibrary(embedded) {
   close.onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   dialog.addEventListener('cancel',event=>{if (busy) event.preventDefault();});
   document.getElementById('open-import').onclick=openImport;
-  async function removeBank(item) {
-    if (!db) throw Error('当前浏览器无法访问本地题库');
-    if (item.kind!=='quiz' || !item.id.startsWith('import:quiz:')) throw Error('请选择已导入的题库');
-    await deleteMaterial(db,item.id);
-  }
-  const library=startPractice(quizzes,words,openImport,removeBank);
-  async function storeItem(item) {
+  const editQuestion=createQuestionEditor();
+  const manageBank=createBankManager({
+    editQuestion,
+    async save(item,bank,index) {
+      if (!db) throw Error('当前浏览器无法访问本地题库');
+      const updated={...item,title:bank.title,bank};
+      if (index!==undefined) {
+        const question=bank.questions[index];
+        if (gradingChanged(item.bank.questions[index],question)) {
+          updated.gradingEdits={...item.gradingEdits,[question.id]:Date.now()};
+        }
+      }
+      let attempt;
+      try { attempt=JSON.parse(localStorage.getItem(examStorageKey(item.id))); } catch {}
+      if (attempt?.startedAt && item.examSnapshot?.startedAt!==attempt.startedAt) {
+        updated.examSnapshot={startedAt:attempt.startedAt,bank:item.bank};
+      }
+      await saveMaterial(db,updated,item);
+      quizzes[quizzes.indexOf(item)]=updated;
+      library.refresh(updated);
+      return updated;
+    },
+    async copy(item) {
+      const title=item.title+'（副本）';
+      await storeItem({kind:'quiz',title,bank:{...item.bank,title}},false);
+    },
+    async remove(item) {
+      if (!db) throw Error('当前浏览器无法访问本地题库');
+      await deleteMaterial(db,item.id);
+      quizzes.splice(quizzes.indexOf(item),1);
+      library.remove(item);
+    }
+  });
+  const library=startPractice(quizzes,words,openImport,manageBank);
+  async function storeItem(item,showImportStatus=true) {
     if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
     const repeated=await saveMaterial(db,item);
     if (![...quizzes,...words].some(v=>v.id===item.id)) add(item);
     library.select(item);
+    if (!showImportStatus) return;
     clearPreview();
     const count=item.kind==='quiz'?item.bank.questions.length+' 道题':item.words.length+' 个词';
     message.textContent=(repeated?'已在资料库中：':'已导入：')+item.title+' · '+count;
     close.textContent='完成';
   }
   function showPreview(result,raw,title) {
-    candidate=result;
+    candidate=parseMaterial(JSON.stringify({title,questions:result.questions}),'题库.json').bank;
     source.value=raw;
     titleInput.value=title.slice(0,120);
     paste.open=false;
     preview.hidden=false;
+    renderPreview(result.unassigned);
+  }
+  function renderPreview(unassigned) {
     const names={choice:'单选',judgment:'判断',fill:'填空',subjective:'主观'};
-    const count=result.questions.filter(question=>question.ungraded).length;
-    message.textContent='识别出 '+result.questions.length+' 道题'+(count?'，其中 '+count+' 道需要核对':'')+
-      (result.unassigned?'。有未归入题目的原文可在编辑区核对':'')+'。';
-    for (const question of result.questions) {
+    const count=candidate.questions.filter(question=>question.ungraded).length;
+    message.textContent='识别出 '+candidate.questions.length+' 道题'+(count?'，其中 '+count+' 道需要核对':'')+
+      (unassigned?'。有未归入题目的原文可在编辑区核对':'')+'。';
+    list.replaceChildren();
+    for (const [index,question] of candidate.questions.entries()) {
       const row=document.createElement('li');
       const heading=document.createElement('strong');
       heading.textContent=question.no+'. '+names[question.type]+(question.ungraded?' · 待核对':'');
@@ -91,9 +126,18 @@ async function startLibrary(embedded) {
       }
       const answer=document.createElement('p');
       const value=question.options?question.options[question.answer]:
-        Array.isArray(question.answer)?question.answer.filter(Boolean).join('；'):question.answer;
+        Array.isArray(question.answer)?question.answer.map(blank=>
+          Array.isArray(blank)?blank.join(' 或 '):blank?.accepted?.join(' 或 ') ?? blank ?? '待核对').join('；'):question.answer;
       answer.textContent=value?'识别答案：'+value:(question.answerNote?'原文答案：'+question.answerNote:'待核对答案');
-      row.append(answer);
+      const edit=document.createElement('button');
+      edit.type='button';
+      edit.className='button secondary';
+      edit.textContent='编辑第 '+question.no+' 题';
+      edit.onclick=()=>editQuestion(candidate,index,updated=>{
+        candidate.questions[index]=updated;
+        renderPreview(unassigned);
+      });
+      row.append(answer,edit);
       list.append(row);
     }
   }
@@ -125,8 +169,8 @@ async function startLibrary(embedded) {
     if (!title) { message.textContent='请填写题库名称'; titleInput.focus(); return; }
     setBusy(true);
     try {
-      const {questions}=candidate;
-      await storeItem(parseMaterial(JSON.stringify({version:1,title,questions}),'题库.json'));
+      const bank={...candidate,title,papers:[{...candidate.papers[0],title}]};
+      await storeItem({kind:'quiz',title,bank});
     } catch(error) { message.textContent='保存失败：'+error.message; }
     finally { setBusy(false); }
   };

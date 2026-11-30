@@ -105,19 +105,34 @@ export function allMaterials(db) {
     req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
   });
 }
-export function saveMaterial(db,item) {
-  item.id='import:'+item.kind+':'+item.title;
+export function saveMaterial(db,item,previous=null) {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('materials','readwrite');
-    const store=tx.objectStore('materials'), req=store.get(item.id);
-    let repeated=false, conflict=false;
-    req.onsuccess=()=>{
-      if (!req.result) store.add(item);
-      else if (JSON.stringify(req.result)===JSON.stringify(item)) repeated=true;
-      else { conflict=true; tx.abort(); }
+    const store=tx.objectStore('materials'), request=store.getAll();
+    let repeated=false, issue='';
+    request.onsuccess=()=>{
+      const rows=request.result;
+      const sameName=rows.find(row=>row.kind===item.kind && row.title===item.title && row.id!==previous?.id);
+      if (previous && JSON.stringify(rows.find(row=>row.id===previous.id))!==JSON.stringify(previous)) {
+        issue='题库已在其他页面更新，请刷新后重试';
+      } else if (sameName) {
+        if (!previous && JSON.stringify(sameName.bank ?? sameName.words)===JSON.stringify(item.bank ?? item.words)) {
+          Object.assign(item,sameName);
+          repeated=true;
+        } else issue='已有同名资料，请使用不同的名称';
+      } else if (previous) {
+        store.put(item);
+      } else {
+        const base='import:'+item.kind+':'+item.title;
+        const occupied=new Set(rows.map(row=>row.id));
+        item.id=base;
+        for (let suffix=2; occupied.has(item.id); suffix++) item.id=base+':'+suffix;
+        store.add(item);
+      }
+      if (issue) tx.abort();
     };
     tx.oncomplete=()=>resolve(repeated);
-    tx.onabort=()=>reject(Error(conflict?'已有同名资料且内容不同，请修改题库标题或词表名称后再导入':'保存失败，请检查设备可用空间'));
+    tx.onabort=()=>reject(Error(issue || '保存失败，请检查设备可用空间'));
   });
 }
 

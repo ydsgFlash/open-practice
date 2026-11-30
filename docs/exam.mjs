@@ -230,7 +230,8 @@ export function createExamView({root, quizzes, escape, types, codeBox, explanati
     if (view==='exam-setup') { setup(item); return; }
     const attempt=finishIfDue(item,read(item));
     if (!attempt) { location.hash=path('exam-setup',item); return; }
-    if (view==='exam-result') result(item,attempt); else active(item,attempt);
+    const version=item.examSnapshot?.startedAt===attempt.startedAt?{...item,bank:item.examSnapshot.bank}:item;
+    if (view==='exam-result') result(version,attempt); else active(version,attempt);
   }
   return {entry,render,stop};
 }

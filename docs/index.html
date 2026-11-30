@@ -65,6 +65,30 @@
     </section>
     <button type="button" class="button secondary" data-close>关闭</button>
   </dialog>
+  <dialog id="bank-manager" class="editor-dialog" aria-labelledby="manager-title">
+    <h2 id="manager-title">管理题库</h2>
+    <p id="manager-info"></p>
+    <form class="manager-name">
+      <label class="file-field">题库名称<input name="title" required maxlength="120"></label>
+      <button type="submit" class="button primary">保存名称</button>
+    </form>
+    <div class="manager-actions input-actions"></div>
+    <label class="file-field manager-search">题目列表<input type="search" placeholder="搜索题号、标题或题干"></label>
+    <ul class="manager-questions"></ul>
+    <p role="status"></p>
+    <button type="button" class="button secondary" data-close-manager>关闭</button>
+  </dialog>
+  <dialog id="question-editor" class="editor-dialog" aria-labelledby="question-editor-title">
+    <h2 id="question-editor-title">编辑题目</h2>
+    <form>
+      <div class="editor-fields"></div>
+      <p role="status"></p>
+      <div class="input-actions">
+        <button type="submit" class="button primary">保存本题</button>
+        <button type="button" class="button secondary" data-cancel-editor>取消</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button secondary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
   
   <script type="module" src="mobile.mjs"></script>

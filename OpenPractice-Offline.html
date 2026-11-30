@@ -288,6 +288,27 @@ dialog hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 @media (prefers-reduced-motion: no-preference) {
   .button, .mode-link, .sidebar nav a { transition: background-color .15s, border-color .15s; }
 }
+
+.bank-head > .button { margin-left: auto; flex: none; }
+.editor-dialog { width: min(640px, calc(100% - 24px)); }
+.editor-fields { display: grid; gap: 14px; margin-top: 14px; }
+.editor-fields p { margin: 0; }
+.editor-dialog [role="status"]:empty { display: none; }
+.manager-name { display: flex; align-items: end; gap: 10px; }
+.manager-name label { flex: 1; }
+.manager-search { margin: 18px 0 8px; }
+.manager-questions { max-height: 34vh; overflow: auto; margin: 0 0 16px; padding: 0 4px; }
+.manager-questions li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.manager-questions li .button { flex: none; }
+#recognized-list li .button { margin-top: 8px; }
+@media (max-width: 460px) {
+  .bank-head { flex-wrap: wrap; }
+  .bank-head > div { flex: 1; }
+  .bank-head > .button { margin-left: 0; min-height: 40px; }
+  .editor-dialog { padding: 18px; }
+}
+
+.manager-actions .danger { color: var(--error); }
 </style>
 </head>
 <body>
@@ -344,6 +365,30 @@ dialog hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
       </div>
     </section>
     <button type="button" class="button secondary" data-close>关闭</button>
+  </dialog>
+  <dialog id="bank-manager" class="editor-dialog" aria-labelledby="manager-title">
+    <h2 id="manager-title">管理题库</h2>
+    <p id="manager-info"></p>
+    <form class="manager-name">
+      <label class="file-field">题库名称<input name="title" required maxlength="120"></label>
+      <button type="submit" class="button primary">保存名称</button>
+    </form>
+    <div class="manager-actions input-actions"></div>
+    <label class="file-field manager-search">题目列表<input type="search" placeholder="搜索题号、标题或题干"></label>
+    <ul class="manager-questions"></ul>
+    <p role="status"></p>
+    <button type="button" class="button secondary" data-close-manager>关闭</button>
+  </dialog>
+  <dialog id="question-editor" class="editor-dialog" aria-labelledby="question-editor-title">
+    <h2 id="question-editor-title">编辑题目</h2>
+    <form>
+      <div class="editor-fields"></div>
+      <p role="status"></p>
+      <div class="input-actions">
+        <button type="submit" class="button primary">保存本题</button>
+        <button type="button" class="button secondary" data-cancel-editor>取消</button>
+      </div>
+    </form>
   </dialog>
   <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button secondary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
   
@@ -640,19 +685,34 @@ function allMaterials(db) {
     req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
   });
 }
-function saveMaterial(db,item) {
-  item.id='import:'+item.kind+':'+item.title;
+function saveMaterial(db,item,previous=null) {
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('materials','readwrite');
-    const store=tx.objectStore('materials'), req=store.get(item.id);
-    let repeated=false, conflict=false;
-    req.onsuccess=()=>{
-      if (!req.result) store.add(item);
-      else if (JSON.stringify(req.result)===JSON.stringify(item)) repeated=true;
-      else { conflict=true; tx.abort(); }
+    const store=tx.objectStore('materials'), request=store.getAll();
+    let repeated=false, issue='';
+    request.onsuccess=()=>{
+      const rows=request.result;
+      const sameName=rows.find(row=>row.kind===item.kind && row.title===item.title && row.id!==previous?.id);
+      if (previous && JSON.stringify(rows.find(row=>row.id===previous.id))!==JSON.stringify(previous)) {
+        issue='题库已在其他页面更新，请刷新后重试';
+      } else if (sameName) {
+        if (!previous && JSON.stringify(sameName.bank ?? sameName.words)===JSON.stringify(item.bank ?? item.words)) {
+          Object.assign(item,sameName);
+          repeated=true;
+        } else issue='已有同名资料，请使用不同的名称';
+      } else if (previous) {
+        store.put(item);
+      } else {
+        const base='import:'+item.kind+':'+item.title;
+        const occupied=new Set(rows.map(row=>row.id));
+        item.id=base;
+        for (let suffix=2; occupied.has(item.id); suffix++) item.id=base+':'+suffix;
+        store.add(item);
+      }
+      if (issue) tx.abort();
     };
     tx.oncomplete=()=>resolve(repeated);
-    tx.onabort=()=>reject(Error(conflict?'已有同名资料且内容不同，请修改题库标题或词表名称后再导入':'保存失败，请检查设备可用空间'));
+    tx.onabort=()=>reject(Error(issue || '保存失败，请检查设备可用空间'));
   });
 }
 
@@ -663,6 +723,267 @@ function deleteMaterial(db,id) {
     transaction.oncomplete=()=>resolve();
     transaction.onabort=()=>reject(Error('无法删除本地题库，请重试'));
   });
+}
+
+
+const questionTypes = {
+  choice:'单选题', judgment:'判断题', fill:'填空题', subjective:'主观题',
+  blanks:'程序填空', output:'输出题', design:'综合编程'
+};
+
+function editorButton(label, primary=false) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.textContent=label;
+  button.className='button '+(primary?'primary':'secondary');
+  return button;
+}
+
+function editorField(parent, label, value, rows=0, required=false) {
+  const field=document.createElement('label');
+  field.className='file-field';
+  const control=document.createElement(rows?'textarea':'input');
+  if (rows) control.rows=rows;
+  control.value=value ?? '';
+  control.required=required;
+  field.append(label,control);
+  parent.append(field);
+  return control;
+}
+
+function gradingChanged(before, after) {
+  return ['answer','options','accepted','rubric','ungraded'].some(key=>
+    JSON.stringify(before[key])!==JSON.stringify(after[key]));
+}
+
+function createQuestionEditor() {
+  const dialog=document.getElementById('question-editor');
+  const form=dialog.querySelector('form');
+  const fields=dialog.querySelector('.editor-fields');
+  const status=dialog.querySelector('[role="status"]');
+  const save=form.querySelector('[type="submit"]');
+  const cancel=form.querySelector('[data-cancel-editor]');
+  cancel.onclick=()=>dialog.close();
+  dialog.addEventListener('cancel',event=>{ if (save.disabled) event.preventDefault(); });
+
+  return function editQuestion(bank,index,commit) {
+    const original=bank.questions[index];
+    dialog.querySelector('h2').textContent='编辑第 '+original.no+' 题';
+    fields.replaceChildren();
+    status.textContent='';
+    const type=document.createElement('p');
+    type.textContent=questionTypes[original.type];
+    fields.append(type);
+    const title=editorField(fields,'题目标题',original.title,0,true);
+    const stem=editorField(fields,'题干',original.stem,4,true);
+    const code=(original.code!=null || original.type==='blanks')?
+      editorField(fields,'题目代码',original.code,5):null;
+    const isChoice=['choice','judgment'].includes(original.type);
+    const isFill=['fill','blanks'].includes(original.type);
+    const isDesign=original.type==='design';
+    const options=[];
+    const blanks=[];
+    let answer, ungraded, accepted;
+    if (isChoice) {
+      for (const [i,option] of original.options.entries()) {
+        options.push(editorField(fields,'选项 '+String.fromCharCode(65+i),option,2,true));
+      }
+      const label=document.createElement('label');
+      label.className='file-field';
+      answer=document.createElement('select');
+      answer.add(new Option('待核对（暂不判分）',''));
+      options.forEach((_,i)=>answer.add(new Option('选项 '+String.fromCharCode(65+i),String(i))));
+      answer.value=original.ungraded?'':String(original.answer);
+      label.append('正确选项',answer);
+      fields.append(label);
+    } else if (isFill) {
+      original.answer.forEach((blank,i)=>{
+        const values=blank==null?[]:blankAnswers(blank);
+        blanks.push(editorField(fields,'第 '+(i+1)+' 空（等价答案每行一条）',values.join('\n'),2));
+      });
+    } else {
+      answer=editorField(fields,isDesign?'参考实现':'参考答案',isDesign?original.reference:original.answer,4,isDesign);
+      if (!isDesign) {
+        accepted=editorField(fields,'等价答案（每行一条，可留空）',original.accepted?.join('\n'),2);
+        if (original.type==='output') {
+          const label=document.createElement('label');
+          ungraded=document.createElement('input');
+          ungraded.type='checkbox';
+          ungraded.checked=!!original.ungraded;
+          label.append(ungraded,' 答案待核对（暂不判分）');
+          fields.append(label);
+        }
+      }
+    }
+    if (original.answerNote) {
+      const note=document.createElement('p');
+      note.textContent='原文答案：'+original.answerNote;
+      fields.append(note);
+    }
+    const explanations=original.explanation.map((part,i)=>
+      editorField(fields,original.explanation.length===1?'解析':'解析 '+(i+1)+(part.title?' · '+part.title:''),part.text,3,true));
+    const lines=value=>value.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if (save.disabled) return;
+      const updated={...original,title:title.value.trim(),stem:stem.value.trim(),
+        explanation:original.explanation.map((part,i)=>({...part,text:explanations[i].value}))};
+      if (code) updated.code=code.value;
+      let pending=!!original.ungraded;
+      if (isChoice) {
+        updated.options=options.map(option=>option.value);
+        pending=answer.value==='';
+        updated.answer=pending?(original.ungraded?original.answer:null):Number(answer.value);
+      } else if (isFill) {
+        updated.answer=blanks.map((input,i)=>{
+          const previous=original.answer[i], values=previous==null?[]:blankAnswers(previous);
+          if (input.value===values.join('\n')) return previous;
+          const revised=lines(input.value);
+          if (!revised.length && original.type==='fill') return null;
+          if (previous?.rubric) return {...previous,accepted:revised};
+          return revised.length>1?revised:revised[0] ?? '';
+        });
+        if (original.type==='fill') pending=updated.answer.includes(null);
+      } else if (isDesign) updated.reference=answer.value;
+      else {
+        updated.answer=answer.value;
+        if (accepted.value!==(original.accepted?.join('\n') ?? '')) updated.accepted=lines(accepted.value);
+        pending=ungraded?ungraded.checked:!answer.value.trim();
+      }
+      if (pending) updated.ungraded=true;
+      else {
+        if (original.ungraded) {
+          delete updated.issue;
+          delete updated.answerNote;
+        }
+        if (updated.ungraded) delete updated.ungraded;
+      }
+      save.disabled=cancel.disabled=true;
+      try {
+        const questions=[...bank.questions];
+        questions[index]=updated;
+        validateBank({...bank,questions});
+        await commit(updated);
+        dialog.close();
+      } catch(error) { status.textContent=error.message; }
+      finally { save.disabled=cancel.disabled=false; }
+    };
+    dialog.showModal();
+  };
+}
+
+function downloadStudyJson(value, filename) {
+  const json=JSON.stringify(value,null,2);
+  if (window.OfflineFiles?.exportJson) {
+    OfflineFiles.exportJson(json,filename);
+    return;
+  }
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download=filename;
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function createBankManager({editQuestion, save, copy, remove}) {
+  const dialog=document.getElementById('bank-manager');
+  const form=dialog.querySelector('form');
+  const title=form.elements.title;
+  const status=dialog.querySelector('[role="status"]');
+  const search=dialog.querySelector('[type="search"]');
+  const list=dialog.querySelector('.manager-questions');
+  const commands=dialog.querySelector('.manager-actions');
+  const submit=form.querySelector('[type="submit"]');
+  const close=dialog.querySelector('[data-close-manager]');
+  let busy=false;
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('cancel',event=>{ if (busy) event.preventDefault(); });
+
+  return function manageBank(item) {
+    let current=item;
+    const editable=item.id.startsWith('import:quiz:');
+    title.value=item.title;
+    form.hidden=!editable;
+    search.value='';
+    status.textContent='';
+    dialog.querySelector('#manager-info').textContent=item.title+' · '+item.bank.questions.length+' 道题';
+    const run=async action=>{
+      if (busy) return;
+      busy=true;
+      status.textContent='';
+      try { await action(); }
+      catch(error) { status.textContent=error.message; }
+      finally { busy=false; }
+    };
+    function showQuestions() {
+      const query=search.value.trim().toLowerCase();
+      list.replaceChildren();
+      current.bank.questions.forEach((question,index)=>{
+        if (query && ![question.no,question.title,question.stem].some(value=>String(value).toLowerCase().includes(query))) return;
+        const row=document.createElement('li');
+        const label=document.createElement('span');
+        label.textContent=question.no+'. '+question.title;
+        row.append(label);
+        if (editable) {
+          const button=editorButton('编辑');
+          button.setAttribute('aria-label','编辑第 '+question.no+' 题');
+          button.onclick=()=>{
+            if (busy) return;
+            editQuestion(current.bank,index,async updated=>{
+              const questions=[...current.bank.questions];
+              questions[index]=updated;
+              current=await save(current,{...current.bank,questions},index);
+              showQuestions();
+              list.querySelector('[data-question="'+index+'"]')?.focus();
+              status.textContent='第 '+updated.no+' 题已保存';
+            });
+          };
+          button.dataset.question=index;
+          row.append(button);
+        }
+        list.append(row);
+      });
+      if (!list.children.length) {
+        const empty=document.createElement('li');
+        empty.textContent='没有找到匹配的题目';
+        list.append(empty);
+      }
+    }
+    search.oninput=showQuestions;
+    form.onsubmit=event=>{
+      event.preventDefault();
+      run(async()=>{
+        const name=title.value.trim();
+        if (!name) throw Error('请填写题库名称');
+        const papers=current.bank.papers.map(paper=>
+          paper.id==='source' && paper.title===current.title?{...paper,title:name}:paper);
+        current=await save(current,{...current.bank,title:name,papers});
+        dialog.querySelector('#manager-info').textContent=current.title+' · '+current.bank.questions.length+' 道题';
+        status.textContent='题库名称已保存';
+      });
+    };
+    const exportButton=editorButton('导出题库 JSON');
+    exportButton.onclick=()=>{
+      const name=current.title.replace(/[\u0000-\u001f<>:"/\\|?*]/g,'_').slice(0,100);
+      downloadStudyJson(current.bank,name+'.json');
+    };
+    const action=editorButton(editable?'删除题库':'复制为可编辑题库');
+    action.classList.toggle('danger',editable);
+    action.onclick=()=>run(async()=>{
+      if (editable) {
+        if (!window.confirm('删除「'+current.title+'」？此设备上的作答、错题、收藏和考试记录也会清除。')) return;
+        await remove(current);
+        dialog.close();
+      } else {
+        await copy(current);
+        dialog.close();
+      }
+    });
+    commands.replaceChildren(exportButton,action);
+    showQuestions();
+    dialog.showModal();
+  };
 }
 
 const XML_LIMIT=16*1024*1024;
@@ -1248,12 +1569,13 @@ function createExamView({root, quizzes, escape, types, codeBox, explanation, toa
     if (view==='exam-setup') { setup(item); return; }
     const attempt=finishIfDue(item,read(item));
     if (!attempt) { location.hash=path('exam-setup',item); return; }
-    if (view==='exam-result') result(item,attempt); else active(item,attempt);
+    const version=item.examSnapshot?.startedAt===attempt.startedAt?{...item,bank:item.examSnapshot.bank}:item;
+    if (view==='exam-result') result(version,attempt); else active(version,attempt);
   }
   return {entry,render,stop};
 }
 
-function startPractice(quizzes, wordLists, openImport, removeBank) {
+function startPractice(quizzes, wordLists, openImport, manageBank) {
 const root = document.getElementById('main');
 const shell=document.querySelector('.shell');
 const menuButton=document.getElementById('menu-btn');
@@ -1262,7 +1584,7 @@ function setMenuOpen(open) {
   menuButton.setAttribute('aria-expanded',String(open));
   menuButton.setAttribute('aria-label',open?'收起导航':'展开导航');
 }
-let bank, bankId, idSet, questions, papers, STORAGE, progress;
+let bank, bankId, idSet, questions, papers, STORAGE, progress, gradingEdits;
 const wordState={id:'',mode:'cards'};
 try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
 const types = { choice:'单选题', judgment:'判断题', output:'输出题', blanks:'程序填空', fill:'填空题', subjective:'主观题', design:'综合编程' };
@@ -1275,8 +1597,13 @@ const hasBlanks = q => q.type==='blanks' || q.type==='fill';
 let activeList = [];
 let copyBlocks = [];
 let storageWarned = false;
+function discardObsoleteAnswers(answers) {
+  for (const [id,at] of Object.entries(gradingEdits)) {
+    if (answers[id] && answers[id].at<at) delete answers[id];
+  }
+}
 function useBank(item) {
-  bank=item.bank; bankId=item.id;
+  bank=item.bank; bankId=item.id; gradingEdits=item.gradingEdits || {};
   questions=new Map(bank.questions.map(q=>[q.id,q]));
   idSet=new Set(questions.keys());
   papers=new Map(bank.papers.map(p=>[p.id,p]));
@@ -1285,6 +1612,7 @@ function useBank(item) {
   try {
     const value=localStorage.getItem(STORAGE);
     if (value) progress=sanitizeProgress(JSON.parse(value),idSet);
+    discardObsoleteAnswers(progress.answers);
     localStorage.setItem('open-practice:last-quiz',bankId);
   } catch {}
 }
@@ -1348,7 +1676,7 @@ function renderBanks() {
       const examLabel=exam.entry(item);
       return '<article class="paper-card"><header class="bank-head"><span class="book-cover"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-book"/></svg></span><div>'+
         '<h2>'+esc(item.title)+'</h2><p class="small-note">'+(imported?'本机导入':'内置题库')+' · '+item.bank.questions.length+' 道题</p></div>'+
-        (imported?'<button class="text-btn danger" data-remove-bank="'+i+'">删除题库</button>':'')+'</header>'+
+        '<button class="button secondary" data-manage-bank="'+i+'">管理题库</button>'+'</header>'+
         '<div class="bank-actions"><button class="mode-link" data-bank="'+i+'"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-pen"/></svg><span><strong>刷题模式</strong><small>逐题查看解析</small></span><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>'+
         '<a class="mode-link" href="#exam-setup/'+encodeURIComponent(item.id)+'"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span><strong>'+examLabel+'</strong><small>'+
         (examLabel==='继续考试'?'回到本次计时作答':'限时作答，交卷看分')+'</small></span><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></a></div></article>';
@@ -1357,25 +1685,12 @@ function renderBanks() {
     useBank(quizzes[Number(button.dataset.bank)]);
     const ids=bank.questions.map(q=>q.id), session=progress.session;
     if (session && session.ids.length===ids.length && session.ids.every((id,i)=>id===ids[i])) {
+      if (session.back==='#papers' && session.name!==bank.title) { session.name=bank.title; persist(); }
       location.hash='#practice/'+session.index;
     } else startSession(ids,bank.title);
   });
-  root.querySelectorAll('[data-remove-bank]').forEach(button=>button.onclick=async()=>{
-    const item=quizzes[Number(button.dataset.removeBank)];
-    if (!item || !window.confirm('删除「'+item.title+'」？此设备上的作答、错题、收藏和考试记录也会清除。')) return;
-    button.disabled=true;
-    try { await removeBank(item); }
-    catch(error) { button.disabled=false; toast(error.message); return; }
-    quizzes.splice(quizzes.indexOf(item),1);
-    if (bankId===item.id) useBank(quizzes[0]);
-    let message='题库已删除';
-    try {
-      localStorage.removeItem('open-practice:'+item.id);
-      localStorage.removeItem(examStorageKey(item.id));
-    }
-    catch { message='题库已删除，但浏览器未能清除作答记录'; }
-    render();
-    toast(message);
+  root.querySelectorAll('[data-manage-bank]').forEach(button=>button.onclick=()=>{
+    manageBank(quizzes[Number(button.dataset.manageBank)]);
   });
 }
 function questionFilters() {
@@ -1600,10 +1915,7 @@ document.getElementById('data-options').onclick=()=>{
   document.getElementById('progress-dialog').showModal();
 };
 document.getElementById('export-progress').onclick=()=>{
-  if (window.OfflineFiles) { OfflineFiles.exportProgress(JSON.stringify({...progress,bankId})); return; }
-  const blob=new Blob([JSON.stringify({...progress,bankId},null,2)],{type:'application/json'});
-  const url=URL.createObjectURL(blob),a=document.createElement('a');
-  a.href=url;a.download='OpenPractice-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  downloadStudyJson({...progress,bankId},'OpenPractice-progress.json');
 };
 document.getElementById('import-progress').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;
@@ -1612,6 +1924,7 @@ document.getElementById('import-progress').onchange=async e=>{
     const data=JSON.parse(await file.text());
     if ((data.bankId || 'oop') !== bankId) { e.target.value=''; toast('请先切换到这份进度所属的题库'); return; }
     const imported=sanitizeProgress(data,idSet);
+    discardObsoleteAnswers(imported.answers);
     for(const [id,answer] of Object.entries(imported.answers)){
       if(!progress.answers[id]||answer.at>=progress.answers[id].at)progress.answers[id]=answer;
     }
@@ -1627,7 +1940,22 @@ document.getElementById('reset-progress').onclick=()=>{
 };
 window.addEventListener('hashchange',()=>{filter={type:'all',search:''};render();});
 render();
-return {select(item) {
+return {
+refresh(item) {
+  if (bankId===item.id) useBank(item);
+  render();
+},
+remove(item) {
+  if (bankId===item.id) useBank(quizzes[0]);
+  let message='题库已删除';
+  try {
+    localStorage.removeItem('open-practice:'+item.id);
+    localStorage.removeItem(examStorageKey(item.id));
+  } catch { message='题库已删除，但浏览器未能清除作答记录'; }
+  render();
+  toast(message);
+},
+select(item) {
   if (item.kind==='quiz') { useBank(item); location.hash='#papers'; }
   else { wordState.id=item.id; wordState.mode='cards'; try { localStorage.setItem('open-practice:last-words',item.id); } catch {} location.hash='#words'; }
   render();
@@ -1682,33 +2010,66 @@ async function startLibrary(embedded) {
   close.onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   dialog.addEventListener('cancel',event=>{if (busy) event.preventDefault();});
   document.getElementById('open-import').onclick=openImport;
-  async function removeBank(item) {
-    if (!db) throw Error('当前浏览器无法访问本地题库');
-    if (item.kind!=='quiz' || !item.id.startsWith('import:quiz:')) throw Error('请选择已导入的题库');
-    await deleteMaterial(db,item.id);
-  }
-  const library=startPractice(quizzes,words,openImport,removeBank);
-  async function storeItem(item) {
+  const editQuestion=createQuestionEditor();
+  const manageBank=createBankManager({
+    editQuestion,
+    async save(item,bank,index) {
+      if (!db) throw Error('当前浏览器无法访问本地题库');
+      const updated={...item,title:bank.title,bank};
+      if (index!==undefined) {
+        const question=bank.questions[index];
+        if (gradingChanged(item.bank.questions[index],question)) {
+          updated.gradingEdits={...item.gradingEdits,[question.id]:Date.now()};
+        }
+      }
+      let attempt;
+      try { attempt=JSON.parse(localStorage.getItem(examStorageKey(item.id))); } catch {}
+      if (attempt?.startedAt && item.examSnapshot?.startedAt!==attempt.startedAt) {
+        updated.examSnapshot={startedAt:attempt.startedAt,bank:item.bank};
+      }
+      await saveMaterial(db,updated,item);
+      quizzes[quizzes.indexOf(item)]=updated;
+      library.refresh(updated);
+      return updated;
+    },
+    async copy(item) {
+      const title=item.title+'（副本）';
+      await storeItem({kind:'quiz',title,bank:{...item.bank,title}},false);
+    },
+    async remove(item) {
+      if (!db) throw Error('当前浏览器无法访问本地题库');
+      await deleteMaterial(db,item.id);
+      quizzes.splice(quizzes.indexOf(item),1);
+      library.remove(item);
+    }
+  });
+  const library=startPractice(quizzes,words,openImport,manageBank);
+  async function storeItem(item,showImportStatus=true) {
     if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
     const repeated=await saveMaterial(db,item);
     if (![...quizzes,...words].some(v=>v.id===item.id)) add(item);
     library.select(item);
+    if (!showImportStatus) return;
     clearPreview();
     const count=item.kind==='quiz'?item.bank.questions.length+' 道题':item.words.length+' 个词';
     message.textContent=(repeated?'已在资料库中：':'已导入：')+item.title+' · '+count;
     close.textContent='完成';
   }
   function showPreview(result,raw,title) {
-    candidate=result;
+    candidate=parseMaterial(JSON.stringify({title,questions:result.questions}),'题库.json').bank;
     source.value=raw;
     titleInput.value=title.slice(0,120);
     paste.open=false;
     preview.hidden=false;
+    renderPreview(result.unassigned);
+  }
+  function renderPreview(unassigned) {
     const names={choice:'单选',judgment:'判断',fill:'填空',subjective:'主观'};
-    const count=result.questions.filter(question=>question.ungraded).length;
-    message.textContent='识别出 '+result.questions.length+' 道题'+(count?'，其中 '+count+' 道需要核对':'')+
-      (result.unassigned?'。有未归入题目的原文可在编辑区核对':'')+'。';
-    for (const question of result.questions) {
+    const count=candidate.questions.filter(question=>question.ungraded).length;
+    message.textContent='识别出 '+candidate.questions.length+' 道题'+(count?'，其中 '+count+' 道需要核对':'')+
+      (unassigned?'。有未归入题目的原文可在编辑区核对':'')+'。';
+    list.replaceChildren();
+    for (const [index,question] of candidate.questions.entries()) {
       const row=document.createElement('li');
       const heading=document.createElement('strong');
       heading.textContent=question.no+'. '+names[question.type]+(question.ungraded?' · 待核对':'');
@@ -1722,9 +2083,18 @@ async function startLibrary(embedded) {
       }
       const answer=document.createElement('p');
       const value=question.options?question.options[question.answer]:
-        Array.isArray(question.answer)?question.answer.filter(Boolean).join('；'):question.answer;
+        Array.isArray(question.answer)?question.answer.map(blank=>
+          Array.isArray(blank)?blank.join(' 或 '):blank?.accepted?.join(' 或 ') ?? blank ?? '待核对').join('；'):question.answer;
       answer.textContent=value?'识别答案：'+value:(question.answerNote?'原文答案：'+question.answerNote:'待核对答案');
-      row.append(answer);
+      const edit=document.createElement('button');
+      edit.type='button';
+      edit.className='button secondary';
+      edit.textContent='编辑第 '+question.no+' 题';
+      edit.onclick=()=>editQuestion(candidate,index,updated=>{
+        candidate.questions[index]=updated;
+        renderPreview(unassigned);
+      });
+      row.append(answer,edit);
       list.append(row);
     }
   }
@@ -1756,8 +2126,8 @@ async function startLibrary(embedded) {
     if (!title) { message.textContent='请填写题库名称'; titleInput.focus(); return; }
     setBusy(true);
     try {
-      const {questions}=candidate;
-      await storeItem(parseMaterial(JSON.stringify({version:1,title,questions}),'题库.json'));
+      const bank={...candidate,title,papers:[{...candidate.papers[0],title}]};
+      await storeItem({kind:'quiz',title,bank});
     } catch(error) { message.textContent='保存失败：'+error.message; }
     finally { setBusy(false); }
   };
