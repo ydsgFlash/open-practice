@@ -11,7 +11,7 @@ catalog = json.loads(read("banks/catalog.json"))
 banks = {r["id"]: json.loads(read(f'banks/{r["id"]}.json')) for r in catalog}
 bundle = json.dumps({"catalog": catalog, "banks": banks}, ensure_ascii=False)
 js = "globalThis.openPracticeBundle=" + bundle + ";\n"
-for name in ("core.mjs", "banks.mjs", "materials.mjs", "bank-editor.mjs", "docx.mjs", "question-import.mjs", "words.mjs", "exam.mjs", "backup.mjs", "app.js", "start.mjs"):
+for name in ("core.mjs", "banks.mjs", "materials.mjs", "bank-editor.mjs", "docx.mjs", "question-import.mjs", "words.mjs", "exam.mjs", "review.mjs", "backup.mjs", "app.js", "start.mjs"):
     js += re.sub(r"^import .*?;\n|^export ", "", read(name), flags=re.M) + "\n"
 html = re.sub(r'<link[^>]*(?:rel="(?:manifest|apple-touch-icon|icon)")[^>]*>', '', html)
 html = re.sub(r'<script[^>]*src="mobile.mjs"[^>]*></script>', '', html)

@@ -1,22 +1,23 @@
 import { practiceStorageKey, sanitizeProgress } from './core.mjs';
-import { examStorageKey } from './exam.mjs';
+import { examStorageKey, examHistoryKey, readExamHistory, packExamHistory } from './exam.mjs';
+import { vocabularyStorageKey, mergeReviewMarks } from './review.mjs';
 import { validateBank } from './banks.mjs';
 import { downloadStudyJson } from './bank-editor.mjs';
 
 const backupFormat = 'open-practice-backup';
 const record = value => value && typeof value==='object' && !Array.isArray(value);
 const same = (a,b) => JSON.stringify(a)===JSON.stringify(b);
-const wordKey = id => 'open-practice:words:'+id;
 const readBackupState = key => JSON.parse(localStorage.getItem(key));
 
 function backupEntry(item) {
-  if (item.kind==='words') return {item, words:readBackupState(wordKey(item.id))};
+  if (item.kind==='words') return {item, words:readBackupState(vocabularyStorageKey(item.id))};
   const exam=readBackupState(examStorageKey(item.id));
   const snapshot=item.examSnapshot?.startedAt===exam?.startedAt?item.examSnapshot:undefined;
   return {
     item:{...item,examSnapshot:undefined},
     practice:readBackupState(practiceStorageKey(item.id)),
     exam,
+    history:readExamHistory(item.id),
     snapshot
   };
 }
@@ -25,14 +26,18 @@ function validateWordState(state,size) {
   const position=index=>Number.isInteger(index) && index>=0 && index<size;
   const indices=values=>Array.isArray(values) && values.every(position) && new Set(values).size===values.length;
   if (!record(state) || !position(state.index) || !indices(state.known)) throw Error('单词进度无效');
-  const round=state.round;
-  if (round===null) return;
-  if (!record(round) || !indices(round.order) || !round.order.length || !indices(round.missed) ||
-      !Number.isInteger(round.index) || round.index<0 || round.index>round.order.length ||
-      !round.missed.every(index=>round.order.slice(0,round.index+1).includes(index)) ||
-      (round.last!==null && (round.index===round.order.length || !record(round.last) ||
-        typeof round.last.ok!=='boolean' || typeof round.last.input!=='string'))) {
-    throw Error('单词测试记录无效');
+  if (state.review!==undefined && (!record(state.review) || Object.entries(state.review).some(([index,mark])=>
+    !position(Number(index)) || !Number.isInteger(mark?.level) || mark.level<0 || mark.level>5 ||
+    !Number.isFinite(mark.at) || !Number.isFinite(mark.due)))) throw Error('单词复习计划无效');
+  for (const round of [state.round,state.reviewRound ?? null]) {
+    if (round===null) continue;
+    if (!record(round) || !indices(round.order) || !round.order.length || !indices(round.missed) ||
+        !Number.isInteger(round.index) || round.index<0 || round.index>round.order.length ||
+        !round.missed.every(index=>round.order.slice(0,round.index+1).includes(index)) ||
+        (round.last!==null && (round.index===round.order.length || !record(round.last) ||
+          typeof round.last.ok!=='boolean' || typeof round.last.input!=='string'))) {
+      throw Error('单词测试记录无效');
+    }
   }
 }
 
@@ -94,6 +99,16 @@ function readStudyBackup(raw) {
         validateBank(entry.snapshot.bank);
       }
       if (entry.exam!=null) validateExam(entry.exam,entry.snapshot?.bank ?? item.bank);
+      if (entry.history!==undefined) {
+        if (!Array.isArray(entry.history)) throw Error('考试历史无效');
+        const attempts = new Set();
+        for (const archived of entry.history) {
+          validateBank(archived?.bank);
+          validateExam(archived.attempt,archived.bank);
+          if (!archived.attempt.submittedAt || attempts.has(archived.attempt.startedAt)) throw Error('考试历史无效');
+          attempts.add(archived.attempt.startedAt);
+        }
+      }
     } catch(error) { throw Error('「'+item.title+'」无法恢复。'+error.message); }
   }
   return backup;
@@ -107,7 +122,10 @@ function contentsMatch(a,b) {
 }
 
 function recordsConflict(a,b) {
-  if (a.item.kind==='words') return a.words?.round && b.words?.round && !same(a.words.round,b.words.round);
+  if (a.item.kind==='words') return ['round','reviewRound'].some(key=>
+    a.words?.[key] && b.words?.[key] && !same(a.words[key],b.words[key]));
+  const archived=new Map((a.history ?? []).map(entry=>[entry.attempt.startedAt,entry]));
+  if ((b.history ?? []).some(entry=>archived.has(entry.attempt.startedAt) && !same(archived.get(entry.attempt.startedAt),entry))) return true;
   if (!a.exam || !b.exam) return false;
   // An expired attempt may already have been automatically submitted on either device.
   const finish=exam=>!exam.submittedAt && Date.now()>=exam.deadline?
@@ -122,7 +140,7 @@ function mergePractice(local,saved) {
   for (const [id,answer] of Object.entries(saved.answers)) {
     if (!answers[id] || answer.at>answers[id].at) answers[id]=answer;
   }
-  return {...latest,answers,saved:[...new Set([...local.saved,...saved.saved])]};
+  return {...latest,answers,review:mergeReviewMarks(local.review,saved.review),saved:[...new Set([...local.saved,...saved.saved])]};
 }
 
 function restorePlan(backup,current,builtins) {
@@ -167,9 +185,14 @@ function restorePlan(backup,current,builtins) {
     if (source.kind==='quiz') {
       save(practiceStorageKey(target.id),mergePractice(local.practice,incoming.practice));
       save(examStorageKey(target.id),local.exam ?? incoming.exam);
+      const history=new Map([...(local.history ?? []),...(incoming.history ?? [])].map(record=>[record.attempt.startedAt,record]));
+      if (history.size) save(examHistoryKey(target.id),packExamHistory([...history.values()]));
     } else {
       const a=local.words,b=incoming.words;
-      save(wordKey(target.id),a && b?{index:a.index,known:[...new Set([...a.known,...b.known])],round:a.round ?? b.round}:a ?? b);
+      save(vocabularyStorageKey(target.id),a && b?{
+        index:a.index,known:[...new Set([...a.known,...b.known])],round:a.round ?? b.round,
+        reviewRound:a.reviewRound ?? b.reviewRound ?? null,review:mergeReviewMarks(a.review,b.review)
+      }:a ?? b);
     }
   }
   return {items,writes,copies};
@@ -259,7 +282,7 @@ export function connectBackup({db,builtins,readMaterials,refresh}) {
       });
       backup=readStudyBackup(raw);
       const quizzes=backup.entries.filter(entry=>entry.item.kind==='quiz').length;
-      const exams=backup.entries.filter(entry=>entry.exam).length;
+      const exams=backup.entries.reduce((count,entry)=>count+Number(!!entry.exam)+(entry.history?.length ?? 0),0);
       status.textContent='可恢复 '+quizzes+' 套题库、'+(backup.entries.length-quizzes)+' 张词表和 '+exams+' 份考试记录。';
     } catch(error) { status.textContent=error.message; }
     finally { picker.value=''; setBackupBusy(false); }

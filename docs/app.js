@@ -1,7 +1,8 @@
 import { practiceStorageKey, grade, freshProgress, sanitizeProgress, statistics, blankAnswers, gradeBlank, matchedPoints } from './core.mjs';
-import { createExamView, examStorageKey } from './exam.mjs';
+import { createExamView, examStorageKey, examHistoryKey } from './exam.mjs';
 import { downloadStudyJson } from './bank-editor.mjs';
 import { showWords } from './words.mjs';
+import { questionReviewQueue, wordReviewQueue, readVocabularyProgress, studyDay, mergeReviewMarks } from './review.mjs';
 export function startPractice(quizzes, wordLists, openImport, manageBank) {
 const root = document.getElementById('main');
 const shell=document.querySelector('.shell');
@@ -16,7 +17,7 @@ const wordState={id:'',mode:'cards'};
 try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
 const types = { choice:'单选题', judgment:'判断题', output:'输出题', blanks:'程序填空', fill:'填空题', subjective:'主观题', design:'综合编程' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const exam=createExamView({root,quizzes,escape:esc,types,codeBox,explanation:explanationHTML,toast});
+const exam=createExamView({root,quizzes,escape:esc,types,codeBox,explanation:explanationHTML,toast,retry:retryQuestions});
 
 
 let filter = { type:'all', search:'' };
@@ -86,12 +87,53 @@ function refreshSidebar(view) {
   document.getElementById('wrong-count').textContent = stats.incorrect || '';
   document.getElementById('saved-count').textContent = progress.saved.length || '';
 }
-function startSession(ids, name, back='#papers') {
+function startSession(ids, name, back='#papers', retry=false) {
   if (!ids.length) return toast('当前筛选没有可练习的题目');
-  progress.session = { ids, name, back, index:0 };
+  progress.session = { ids, name, back, index:0, queued:retry?[...ids]:[], began:Date.now() };
   persist();
   location.hash = '#practice/0';
   if (location.hash === '#practice/0') render();
+}
+function retryQuestions(item,ids,name,back) {
+  useBank(item);
+  startSession(ids,name,back,true);
+}
+function sessionAnswer(id) {
+  return progress.session?.queued?.includes(id)?undefined:progress.answers[id];
+}
+function recordPractice(q,answer) {
+  const session=progress.session;
+  const fresh=session.queued?.includes(q.id);
+  const mark=progress.review[q.id];
+  if (mark?.due!=null && answer.status==='correct') {
+    const markedThisRound=!fresh || mark.at>=session.began;
+    progress.review[q.id]={at:answer.at,due:markedThisRound?answer.at+2*studyDay:null};
+  }
+  session.queued=session.queued?.filter(id=>id!==q.id) ?? [];
+  progress.answers[q.id]=answer;
+  persist();
+}
+function renderToday() {
+  const quizRows=quizzes.map(item=>({item,queue:questionReviewQueue(item)})).filter(row=>row.queue.length);
+  const wordRows=wordLists.map(item=>{
+    const state=readVocabularyProgress(item.id), round=state.reviewRound;
+    const remaining=round?round.order.length-round.index:0;
+    return {item,count:remaining || wordReviewQueue(item,state).length,resume:remaining>0};
+  }).filter(row=>row.count);
+  const section=(title,rows)=>'<section class="study-section"><h2>'+title+'</h2><div class="study-list">'+
+    (rows.join('') || '<p class="small-note">暂时没有待复习内容。</p>')+'</div></section>';
+  root.innerHTML=header('今日复习','优先重练错题和待核对题，再复习到期的标记题和单词。')+
+    section('题目',quizRows.map(({item,queue},i)=>
+      '<article class="paper-card study-row"><div><h3>'+esc(item.title)+'</h3><p class="small-note">'+queue.length+
+      ' 道待复习</p></div><button class="button secondary" data-today-quiz="'+i+'">复习 '+Math.min(queue.length,10)+' 道</button></article>'))+
+    section('单词',wordRows.map(({item,count,resume})=>
+      '<article class="paper-card study-row"><div><h3>'+esc(item.title)+'</h3><p class="small-note">'+count+
+      ' 个待复习</p></div><a class="button secondary" href="#word-review/'+encodeURIComponent(item.id)+'">'+
+      (resume?'继续复习':'复习 '+Math.min(count,12)+' 个')+'</a></article>'));
+  root.querySelectorAll('[data-today-quiz]').forEach(button=>button.onclick=()=>{
+    const {item,queue}=quizRows[Number(button.dataset.todayQuiz)];
+    retryQuestions(item,queue.slice(0,10),item.title+' · 今日复习','#today');
+  });
 }
 function header(title,subtitle) {
   return '<div class="intro-row"><div><h1>'+esc(title)+'</h1><p class="subtitle">'+esc(subtitle)+'</p></div></div>';
@@ -201,27 +243,38 @@ function renderPractice(index) {
   if(!session?.ids.length){location.hash='#papers';return;}
   session.index=Math.max(0,Math.min(session.ids.length-1,Math.floor(Number(index)||0)));
   persist();
-  const q=currentQuestion(), paper=papers.get(q.paper), answer=progress.answers[q.id];
+  const q=currentQuestion(), paper=papers.get(q.paper), answer=sessionAnswer(q.id);
   const images=q.images||[];
+  const mark=progress.review[q.id];
+  const marked=mark?.due!=null && mark.at>=(gradingEdits[q.id] ?? 0) &&
+    (!session.queued?.includes(q.id) || mark.at>=session.began);
   copyBlocks=[];
   root.innerHTML='<div class="practice-head"><button class="back-link" id="back-to-list">← 返回选题</button><div class="practice-head-right"><strong>刷题模式</strong> · '+esc(session.name)+' · '+(session.index+1)+' / '+session.ids.length+'</div></div>'+
     '<div class="practice-layout"><div><article class="question-card"><div class="q-top"><div class="q-label"><span class="type-label">'+types[q.type]+'</span><span>'+esc(paper.year)+' · '+esc(q.no)+'</span></div><button class="bookmark '+(progress.saved.includes(q.id)?'on':'')+'" id="bookmark-question" aria-label="'+(progress.saved.includes(q.id)?'取消收藏':'收藏此题')+'" aria-pressed="'+progress.saved.includes(q.id)+'">'+(progress.saved.includes(q.id)?'★':'☆')+'</button></div>'+
     '<h2>'+esc(q.title)+'</h2><div class="q-stem">'+esc(q.stem)+'</div>'+
     (images.length?'<div class="source-images">'+images.map((img,i)=>'<img src="'+esc(img)+'" alt="'+esc(q.title)+'原题代码，第 '+(i+1)+' 部分" loading="lazy">').join('')+'</div>':'')+
-    codeBox(q.code)+answerArea(q,answer)+
+    codeBox(q.code)+'<div class="confidence-row"><button type="button" class="button secondary" id="mark-unsure" aria-pressed="'+marked+
+    '">没把握</button><span id="confidence-status" class="small-note" role="status">'+(marked?'已加入复习安排':'')+'</span></div>'+answerArea(q,answer)+
     (answer?explanationHTML(q,answer):'')+
     '<p class="source-link">题目来源 · '+esc(paper.title)+' · '+esc(q.no)+(q.sourcePage?' · 第 '+esc(q.sourcePage)+' 页':'')+'</p></article>'+
     '<div class="practice-actions"><button class="button secondary" id="previous" '+(session.index===0?'disabled':'')+'>← 上一题</button>'+
     (answer?'<button class="text-btn" id="retry">重新作答</button>':'<span class="tiny-hint">'+(['choice','judgment'].includes(q.type)?'选择后即时解析':q.type==='design'?'对照参考实现自评':'提交后核对解析')+'</span>')+
     '<button class="button secondary" id="next">'+(session.index===session.ids.length-1?'查看本轮进度':'下一题 →')+'</button></div></div>'+navigatorHTML(session)+'</div>';
   document.getElementById('back-to-list').onclick=()=>{location.hash=session.back;};
+  document.getElementById('mark-unsure').onclick=event=>{
+    const button=event.currentTarget, next=button.getAttribute('aria-pressed')!=='true', now=Date.now();
+    progress.review[q.id]={at:now,due:next?now+(answer?.status==='correct'?2*studyDay:0):null};
+    persist();
+    button.setAttribute('aria-pressed',String(next));
+    document.getElementById('confidence-status').textContent=next?'已加入复习安排':'已取消标记';
+  };
   document.getElementById('bookmark-question').onclick=()=>{
     const at=progress.saved.indexOf(q.id);
     if(at<0)progress.saved.push(q.id);else progress.saved.splice(at,1);
     persist();renderPractice(session.index);refreshSidebar('papers');
   };
   root.querySelectorAll('[data-choice]').forEach(el=>el.onclick=()=>{
-    if(progress.answers[q.id])return;
+    if(sessionAnswer(q.id))return;
     submitAnswer(q,Number(el.dataset.choice));
   });
   root.querySelectorAll('[data-dot]').forEach(el=>el.onclick=()=>{location.hash='#practice/'+el.dataset.dot;});
@@ -238,11 +291,10 @@ function renderPractice(index) {
   });
   document.getElementById('reveal-answer')?.addEventListener('click',()=>{
     let input=hasBlanks(q)?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input')?.value||'';
-    progress.answers[q.id]={status:'reviewed',input,revealed:true,at:Date.now()};
-    persist();renderPractice(session.index);refreshSidebar('papers');
+    recordPractice(q,{status:'reviewed',input,revealed:true,at:Date.now()});renderPractice(session.index);refreshSidebar('papers');
   });
   root.querySelectorAll('[data-self]').forEach(el=>el.onclick=()=>{
-    progress.answers[q.id].status=el.dataset.self;persist();renderPractice(session.index);refreshSidebar('papers');
+    recordPractice(q,{...progress.answers[q.id],status:el.dataset.self,at:Date.now()});renderPractice(session.index);refreshSidebar('papers');
     toast(el.dataset.self==='correct'?'已标记为掌握':'已加入错题本');
   });
 }
@@ -266,57 +318,63 @@ function answerArea(q,answer) {
 }
 function submitAnswer(q,input) {
   const result=grade(q,input);
-  progress.answers[q.id]={status:result===true?'correct':result===false?'incorrect':'pending',input,revealed:false,at:Date.now()};
-  persist();renderPractice(progress.session.index);refreshSidebar('papers');
+  recordPractice(q,{status:result===true?'correct':result===false?'incorrect':'pending',input,revealed:false,at:Date.now()});renderPractice(progress.session.index);refreshSidebar('papers');
   requestAnimationFrame(()=>root.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'}));
 }
 function navigatorHTML(session) {
-  const qs=session.ids.map(id=>questions.get(id)),stats=statistics(qs,progress.answers);
-  return '<aside class="navigator"><h3>本轮答题卡</h3><p class="nav-progress">已练 '+stats.done+' / '+qs.length+' · 答对 '+stats.correct+'</p><div class="thin-bar"><i style="width:'+(stats.done/qs.length*100)+'%"></i></div><div class="nav-dots">'+qs.map((q,i)=>'<button class="nav-dot '+(progress.answers[q.id]?.status||'')+(i===session.index?' current':'')+'" data-dot="'+i+'" title="'+esc(q.no+' '+q.title)+'" aria-label="跳到第 '+(i+1)+' 题，'+({correct:'答对',incorrect:'待重练',reviewed:'已查看解析',pending:'待核对'}[progress.answers[q.id]?.status]||'未作答')+'" '+(i===session.index?'aria-current="step"':'')+'>'+(i+1)+'</button>').join('')+'</div><div class="nav-legend"><span><i class="here"></i>当前题</span><span><i class="yes"></i>答对</span><span><i class="bad"></i>待重练</span><span><i class="review"></i>待核对 / 已查看</span></div><button class="button secondary" id="session-summary">查看本轮进度</button></aside>';
+  const qs=session.ids.map(id=>questions.get(id)),stats=statistics(qs,Object.fromEntries(qs.map(q=>[q.id,sessionAnswer(q.id)])));
+  return '<aside class="navigator"><h3>本轮答题卡</h3><p class="nav-progress">已练 '+stats.done+' / '+qs.length+' · 答对 '+stats.correct+'</p><div class="thin-bar"><i style="width:'+(stats.done/qs.length*100)+'%"></i></div><div class="nav-dots">'+qs.map((q,i)=>'<button class="nav-dot '+(sessionAnswer(q.id)?.status||'')+(i===session.index?' current':'')+'" data-dot="'+i+'" title="'+esc(q.no+' '+q.title)+'" aria-label="跳到第 '+(i+1)+' 题，'+({correct:'答对',incorrect:'待重练',reviewed:'已查看解析',pending:'待核对'}[sessionAnswer(q.id)?.status]||'未作答')+'" '+(i===session.index?'aria-current="step"':'')+'>'+(i+1)+'</button>').join('')+'</div><div class="nav-legend"><span><i class="here"></i>当前题</span><span><i class="yes"></i>答对</span><span><i class="bad"></i>待重练</span><span><i class="review"></i>待核对 / 已查看</span></div><button class="button secondary" id="session-summary">查看本轮进度</button></aside>';
 }
 function renderSummary() {
   const session=progress.session;
   if(!session){location.hash='#papers';return;}
-  const qs=session.ids.map(id=>questions.get(id)),stats=statistics(qs,progress.answers);
-  const wrong=qs.filter(q=>progress.answers[q.id]?.status==='incorrect');
-  const untouched=qs.filter(q=>!progress.answers[q.id]);
+  const qs=session.ids.map(id=>questions.get(id)),stats=statistics(qs,Object.fromEntries(qs.map(q=>[q.id,sessionAnswer(q.id)])));
+  const wrong=qs.filter(q=>sessionAnswer(q.id)?.status==='incorrect');
+  const untouched=qs.filter(q=>!sessionAnswer(q.id));
   root.innerHTML=header(session.name,'可继续补完未答题，或集中重练本轮错题。')+
     '<section class="finish-panel"><h2>'+ (untouched.length?'本轮还有 '+untouched.length+' 道未作答':'本轮题目都已练过')+'</h2><div class="metrics"><div><strong>'+stats.done+'/'+qs.length+'</strong><span>已练题目</span></div><div><strong>'+stats.correct+'</strong><span>答对 / 自评掌握</span></div><div><strong>'+stats.incorrect+'</strong><span>待重练</span></div></div><div class="input-actions">'+
     (untouched.length?'<button class="button primary" id="continue-remaining">继续未答题 →</button>':'')+
     (wrong.length?'<button class="button secondary" id="retry-wrong">重练本轮错题</button>':'')+
-    '<a class="button secondary" href="#papers">返回我的题库</a></div>'+
+    '<a class="button secondary" href="'+esc(session.back)+'">返回'+({'#today':'今日复习','#exam-history':'考试历史'}[session.back]||'选题')+'</a></div>'+
     (stats.pending?'<p class="tiny-hint">'+stats.pending+' 道题待核对，可点题号查看参考答案。</p>':'')+
     (stats.reviewed?'<p class="tiny-hint">另有 '+stats.reviewed+' 道题仅查看了解析，未计为答对。</p>':'')+'</section>'+
-    '<div class="question-list">'+qs.map((q,i)=>'<button class="question-row" data-result="'+i+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+types[q.type]+'</small></span><span class="row-end">'+({correct:'✓ 已掌握',incorrect:'↺ 待重练',reviewed:'已查看解析',pending:'待核对'}[progress.answers[q.id]?.status]||'未作答')+'</span></button>').join('')+'</div>';
+    '<div class="question-list">'+qs.map((q,i)=>'<button class="question-row" data-result="'+i+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+types[q.type]+'</small></span><span class="row-end">'+({correct:'✓ 已掌握',incorrect:'↺ 待重练',reviewed:'已查看解析',pending:'待核对'}[sessionAnswer(q.id)?.status]||'未作答')+'</span></button>').join('')+'</div>';
   document.getElementById('continue-remaining')?.addEventListener('click',()=>{location.hash='#practice/'+session.ids.indexOf(untouched[0].id);});
   document.getElementById('retry-wrong')?.addEventListener('click',()=>{
-    for(const q of wrong) delete progress.answers[q.id];
-    startSession(wrong.map(q=>q.id),session.name+' · 错题重练',session.back);
+    startSession(wrong.map(q=>q.id),session.name+' · 错题重练',session.back,true);
   });
   root.querySelectorAll('[data-result]').forEach(el=>el.onclick=()=>{location.hash='#practice/'+el.dataset.result;});
 }
 function render() {
   const hash=location.hash.slice(1)||'papers';
-  const [view,arg]=hash.split('/');
+  const [view,arg,attemptId]=hash.split('/');
   copyBlocks=[];
   exam.stop();
   const examRoute=['exam','exam-setup','exam-result'].includes(view);
   shell.classList.toggle('exam-page',examRoute);
   setMenuOpen(false);
   if (examRoute) {
-    exam.render(view,arg);
+    exam.render(view,arg,attemptId);
     window.scrollTo(0,0);
     return;
   }
   if(view==='papers')renderBanks();
+  else if(view==='today')renderToday();
+  else if(view==='exam-history')exam.history(arg);
   else if(view==='words')showWords(root,wordLists,wordState,toast);
+  else if(view==='word-review') {
+    const item=wordLists.find(list=>encodeURIComponent(list.id)===arg);
+    if (!item) { location.hash='#today'; return; }
+    showWords(root,[item],{id:item.id,mode:'test'},toast,true);
+  }
   else if(['wrong','saved'].includes(view))renderCollection(view);
   else if(view==='practice')renderPractice(arg);
   else if(view==='summary')renderSummary();
   else {location.hash='#papers';return;}
-  const nav=['practice','summary'].includes(view)?'papers':view;
+  const sessionNav={'#today':'today','#exam-history':'exam-history'}[progress.session?.back]||'papers';
+  const nav=['practice','summary'].includes(view)?sessionNav:view==='word-review'?'today':view;
   refreshSidebar(nav);
-  const breadcrumbs={papers:'我的题库',words:'我的词汇表',wrong:bank.title+' / 错题本',saved:bank.title+' / 收藏夹',practice:progress.session?.name,summary:'本轮进度'};
+  const breadcrumbs={today:'今日复习','word-review':'单词复习','exam-history':'考试历史',papers:'我的题库',words:'我的词汇表',wrong:bank.title+' / 错题本',saved:bank.title+' / 收藏夹',practice:progress.session?.name,summary:'本轮进度'};
   document.getElementById('breadcrumb').textContent=breadcrumbs[view]||'Open Practice';
   window.scrollTo(0,0);
 }
@@ -356,6 +414,7 @@ document.getElementById('import-progress').onchange=async e=>{
       if(!progress.answers[id]||answer.at>=progress.answers[id].at)progress.answers[id]=answer;
     }
     progress.saved=[...new Set([...progress.saved,...imported.saved])];
+    progress.review=mergeReviewMarks(progress.review,imported.review);
     if(imported.session)progress.session=imported.session;
     persist();document.getElementById('progress-dialog').close();render();toast('进度已导入');
   }catch{toast('文件格式不正确，请使用本站导出的进度文件');}
@@ -378,6 +437,7 @@ remove(item) {
   try {
     localStorage.removeItem(practiceStorageKey(item.id));
     localStorage.removeItem(examStorageKey(item.id));
+    localStorage.removeItem(examHistoryKey(item.id));
   } catch { message='题库已删除，但浏览器未能清除作答记录'; }
   render();
   toast(message);

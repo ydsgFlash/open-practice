@@ -1,4 +1,6 @@
-export function showWords(root, lists, state, toast) {
+import { vocabularyStorageKey, readVocabularyProgress, wordReviewQueue, recordWordReview } from './review.mjs';
+
+export function showWords(root, lists, state, toast, reviewing=false) {
   const list=lists.find(item=>item.id===state.id) || lists[0];
   const el=id=>root.querySelector('#'+id);
   root.innerHTML='<div class="collection-heading"><h1>我的词汇表</h1><span>'+lists.length+' 张词表</span></div>';
@@ -7,9 +9,9 @@ export function showWords(root, lists, state, toast) {
     return;
   }
   state.id=list.id;
-  const key='open-practice:words:'+list.id;
-  let progress={index:0,known:[],round:null};
-  try { Object.assign(progress,JSON.parse(localStorage.getItem(key))); } catch {}
+  const key=vocabularyStorageKey(list.id);
+  const progress=readVocabularyProgress(list.id);
+  const roundKey=reviewing?'reviewRound':'round';
   const save=()=>{
     try { localStorage.setItem(key,JSON.stringify(progress)); localStorage.setItem('open-practice:last-words',list.id); }
     catch { toast('当前设备无法保存背词进度'); }
@@ -23,6 +25,23 @@ export function showWords(root, lists, state, toast) {
     showWords(root,lists,state,toast);
   };
   const panel=el('word-panel');
+  if (reviewing) {
+    root.querySelector('h1').textContent='单词复习';
+    root.querySelector('.collection-heading span').textContent=list.title;
+    root.querySelector('.word-tools').hidden=true;
+    root.querySelector('.word-tabs').hidden=true;
+    root.insertAdjacentHTML('beforeend','<p class="input-actions"><a class="button secondary" href="#today">返回今日复习</a></p>');
+    if (!progress.reviewRound || progress.reviewRound.index===progress.reviewRound.order.length) {
+      const due=wordReviewQueue(list,progress).slice(0,12);
+      if (!due.length) {
+        panel.textContent='这张词表暂时没有待复习的单词。';
+        return;
+      }
+      newRound(due);
+    }
+    test();
+    return;
+  }
   function refresh() {
     el('word-count').textContent=list.words.length+' 个词 · 已掌握 '+progress.known.length+' 个';
     for (const id of ['cards','test']) {
@@ -49,6 +68,7 @@ export function showWords(root, lists, state, toast) {
         action(label,()=>{
           progress.known=progress.known.filter(n=>n!==i);
           if (known) progress.known.push(i);
+          recordWordReview(progress,i,known);
           progress.index=(i+1)%list.words.length; save(); refresh();
         });
       }
@@ -58,17 +78,18 @@ export function showWords(root, lists, state, toast) {
   }
   function newRound(indices) {
     const order=[...indices];
-    for(let i=order.length-1;i>0;i--){
+    for(let i=reviewing?0:order.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]];
     }
-    progress.round={order,index:0,missed:[],last:null}; save();
+    progress[roundKey]={order,index:0,missed:[],last:null}; save();
   }
   function test() {
-    if (!progress.round) newRound(list.words.map((_,i)=>i));
-    const r=progress.round, total=r.order.length;
+    if (!progress[roundKey]) newRound(list.words.map((_,i)=>i));
+    const r=progress[roundKey], total=r.order.length;
     if (r.index===total) {
       panel.innerHTML='<p class="small-note">测试完成</p><h2 id="score"></h2><div class="input-actions"><button class="button primary" id="again">再测一轮</button><button class="button secondary" id="missed">重测错词</button></div>';
       el('score').textContent='答对 '+(total-r.missed.length)+' / '+total;
+      el('again').hidden=reviewing;
       el('again').onclick=()=>{newRound(list.words.map((_,i)=>i)); test();};
       el('missed').hidden=!r.missed.length;
       el('missed').onclick=()=>{newRound(r.missed); test();};
@@ -76,7 +97,7 @@ export function showWords(root, lists, state, toast) {
     }
     const index=r.order[r.index], w=list.words[index];
     panel.innerHTML='<p class="small-note" id="position"></p><h2 id="meaning"></h2><form id="spelling"><label for="typed">写出对应的单词或短语</label><input id="typed" class="spell-input" required autocomplete="off" autocapitalize="none" spellcheck="false"><button class="button primary">核对拼写</button></form><p id="result" role="status"></p>';
-    el('position').textContent='拼写测试 '+(r.index+1)+' / '+total;
+    el('position').textContent=(reviewing?'单词复习 ':'拼写测试 ')+(r.index+1)+' / '+total;
     el('meaning').textContent=w.meaning;
     if (r.last!==null) {
       el('spelling').hidden=true;
@@ -89,7 +110,10 @@ export function showWords(root, lists, state, toast) {
       if (!input) return;
       const norm=s=>s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
       const ok=norm(input)===norm(w.word);
-      r.last={ok,input}; if(!ok)r.missed.push(index); save(); test();
+      r.last={ok,input};
+      if(!ok)r.missed.push(index);
+      recordWordReview(progress,index,ok);
+      save(); test();
     };
   }
   el('cards').onclick=()=>{state.mode='cards';refresh();};

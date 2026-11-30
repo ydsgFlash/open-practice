@@ -84,7 +84,7 @@ export function grade(question, input) {
   return null;
 }
 export function freshProgress() {
-  return { version: 1, answers: {}, saved: [], session: null, updatedAt: 0 };
+  return { version: 1, answers: {}, saved: [], review: {}, session: null, updatedAt: 0 };
 }
 export function sanitizeProgress(data, ids) {
   if (!data || data.version !== 1 || typeof data.answers !== 'object' || !Array.isArray(data.saved)) {
@@ -100,12 +100,19 @@ export function sanitizeProgress(data, ids) {
       at: Number.isFinite(answer.at) ? answer.at : 0 };
   }
   output.saved = [...new Set(data.saved.filter(id => ids.has(id)))];
+  for (const [id, mark] of Object.entries(data.review || {})) {
+    if (ids.has(id) && Number.isFinite(mark?.at) && (mark.due===null || Number.isFinite(mark.due))) {
+      output.review[id]={at:mark.at,due:mark.due};
+    }
+  }
   const session = data.session;
   if (session && Array.isArray(session.ids)) {
     const valid = [...new Set(session.ids.filter(id => ids.has(id)))];
     if (valid.length) output.session = {
       ids: valid, name: String(session.name || '继续练习').slice(0, 120),
-      back: /^#(?:papers|wrong|saved)$/.test(session.back) ? session.back : '#papers',
+      back: /^#(?:papers|wrong|saved|today|exam-history)$/.test(session.back) ? session.back : '#papers',
+      queued: Array.isArray(session.queued)?[...new Set(session.queued.filter(id=>valid.includes(id)))]:[],
+      began: Number.isFinite(session.began)?session.began:0,
       index: Math.max(0, Math.min(valid.length - 1, Math.floor(Number(session.index) || 0)))
     };
   }
