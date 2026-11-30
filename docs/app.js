@@ -249,14 +249,18 @@ function renderPractice(index) {
   const marked=mark?.due!=null && mark.at>=(gradingEdits[q.id] ?? 0) &&
     (!session.queued?.includes(q.id) || mark.at>=session.began);
   copyBlocks=[];
-  root.innerHTML='<div class="practice-head"><button class="back-link" id="back-to-list">← 返回选题</button><div class="practice-head-right"><strong>刷题模式</strong> · '+esc(session.name)+' · '+(session.index+1)+' / '+session.ids.length+'</div></div>'+
-    '<div class="practice-layout"><div><article class="question-card"><div class="q-top"><div class="q-label"><span class="type-label">'+types[q.type]+'</span><span>'+esc(paper.year)+' · '+esc(q.no)+'</span></div><button class="bookmark '+(progress.saved.includes(q.id)?'on':'')+'" id="bookmark-question" aria-label="'+(progress.saved.includes(q.id)?'取消收藏':'收藏此题')+'" aria-pressed="'+progress.saved.includes(q.id)+'">'+(progress.saved.includes(q.id)?'★':'☆')+'</button></div>'+
+  const saved=progress.saved.includes(q.id);
+  root.innerHTML='<div class="practice-head"><button class="back-link" id="back-to-list">← 返回选题</button>'+
+    '<div class="practice-head-right">刷题模式 <strong>'+(session.index+1)+' / '+session.ids.length+'</strong></div></div>'+
+    '<div class="practice-layout"><div><article class="question-card"><div class="q-label"><span class="type-label">'+types[q.type]+'</span><span>原题号 '+esc(q.no)+'</span></div>'+
     '<h2>'+esc(q.title)+'</h2><div class="q-stem">'+esc(q.stem)+'</div>'+
     (images.length?'<div class="source-images">'+images.map((img,i)=>'<img src="'+esc(img)+'" alt="'+esc(q.title)+'原题代码，第 '+(i+1)+' 部分" loading="lazy">').join('')+'</div>':'')+
-    codeBox(q.code)+'<div class="confidence-row"><button type="button" class="button secondary" id="mark-unsure" aria-pressed="'+marked+
-    '">没把握</button><span id="confidence-status" class="small-note" role="status">'+(marked?'已加入复习安排':'')+'</span></div>'+answerArea(q,answer)+
-    (answer?explanationHTML(q,answer):'')+
-    '<p class="source-link">题目来源 · '+esc(paper.title)+' · '+esc(q.no)+(q.sourcePage?' · 第 '+esc(q.sourcePage)+' 页':'')+'</p></article>'+
+    codeBox(q.code)+answerArea(q,answer)+(answer?explanationHTML(q,answer):'')+
+    '<footer class="question-foot"><div class="question-tools">'+
+    '<button type="button" class="tool-action" id="bookmark-question" aria-label="'+(saved?'取消收藏':'收藏此题')+'" aria-pressed="'+saved+'"><svg class="ui-icon" aria-hidden="true"><use href="#i-saved"/></svg>'+(saved?'已收藏':'收藏')+'</button>'+
+    '<button type="button" class="tool-action" id="mark-unsure" aria-pressed="'+marked+'"><svg class="ui-icon" aria-hidden="true"><use href="#i-flag"/></svg>没把握</button>'+
+    '<span id="confidence-status" class="small-note" role="status">'+(marked?'已加入复习安排':'')+'</span></div>'+
+    '<p class="source-link">题目来源 · '+[paper.year,paper.title].filter(Boolean).map(esc).join(' · ')+(q.sourcePage?' · 第 '+esc(q.sourcePage)+' 页':'')+'</p></footer></article>'+
     '<div class="practice-actions"><button class="button secondary" id="previous" '+(session.index===0?'disabled':'')+'>← 上一题</button>'+
     (answer?'<button class="text-btn" id="retry">重新作答</button>':'<span class="tiny-hint">'+(['choice','judgment'].includes(q.type)?'选择后即时解析':q.type==='design'?'对照参考实现自评':'提交后核对解析')+'</span>')+
     '<button class="button secondary" id="next">'+(session.index===session.ids.length-1?'查看本轮进度':'下一题 →')+'</button></div></div>'+navigatorHTML(session)+'</div>';
@@ -395,6 +399,16 @@ document.addEventListener('keydown',event=>{
     menuButton.focus();
   }
 });
+const privacyButton=document.getElementById('open-privacy');
+const privacyDialog=document.getElementById('privacy-dialog');
+privacyButton.onclick=()=>{
+  if (shell.classList.contains('menu-open')) {
+    setMenuOpen(false);
+    menuButton.focus();
+  }
+  privacyDialog.showModal();
+  privacyDialog.scrollTop=0;
+};
 document.getElementById('data-options').onclick=()=>{
   setMenuOpen(false);
   document.getElementById('progress-dialog').showModal();

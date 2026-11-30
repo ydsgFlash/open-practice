@@ -42,6 +42,28 @@ with sync_playwright() as p:
   menu.click()
   page.locator('[data-nav="papers"]').click()
   expect(menu).to_have_attribute('aria-expanded','false')
+  privacy=page.get_by_role('dialog',name='隐私与安全')
+  for width in (320,1440):
+   page.set_viewport_size({'width':width,'height':600})
+   ctx.set_offline(True)
+   try:
+    privacy_opener=page.get_by_role('button',name='隐私与安全')
+    if width==320:
+     menu.click()
+    privacy_opener.click()
+    expect(privacy.get_by_role('heading',name='隐私声明')).to_be_visible()
+    expect(privacy.get_by_role('heading',name='安全使用协议')).to_be_visible()
+    expect(privacy).to_contain_text('未加密的 JSON')
+    expect(menu).to_have_attribute('aria-expanded','false')
+    if width==320:
+     privacy.get_by_role('button',name='关闭').click()
+    else:
+     page.keyboard.press('Escape')
+    expect(privacy).to_be_hidden()
+    expect(menu if width==320 else privacy_opener).to_be_focused()
+   finally:
+    ctx.set_offline(False)
+  page.set_viewport_size({'width':390,'height':844})
   def upload(name,data,expected):
    page.locator('#open-import').click()
    page.locator('#material-file').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':data.encode()})
@@ -51,7 +73,19 @@ with sync_playwright() as p:
   upload('example.json',json.dumps(q),'2 道题')
   upload('example.json',json.dumps(q),'已在资料库中')
   upload('bad.json','{"answers":{}}','管理进度')
-  page.locator('.paper-card').filter(has_text='期末复习').get_by_role('button',name='刷题模式').click();page.locator('[data-choice="1"]').click()
+  page.locator('.paper-card').filter(has_text='期末复习').get_by_role('button',name='刷题模式').click()
+  def check_answer_layout(answer,tools):
+   for width in (320,390,768,1024,1440):
+    page.set_viewport_size({'width':width,'height':844})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+    page.wait_for_function("""([answer, tools]) => {
+     const a=document.querySelector(answer)?.getBoundingClientRect();
+     const b=document.querySelector(tools)?.getBoundingClientRect();
+     return a?.height > 0 && b?.height > 0 && a.bottom <= b.top;
+    }""", arg=[answer,tools])
+   page.set_viewport_size({'width':390,'height':844})
+  check_answer_layout('.options','#mark-unsure')
+  page.locator('[data-choice="1"]').click()
   expect(page.locator('.feedback')).to_contain_text('一加一等于二')
   page.locator('#next').click();page.reload();expect(page.locator('.q-stem')).to_have_text('真的吗？')
   page.goto(url+'#papers')
@@ -151,6 +185,7 @@ with sync_playwright() as p:
   page.get_by_role('button',name='开始考试').click()
   expect(page.locator('#exam-clock')).to_have_text('02:00')
   assert not page.locator('.feedback').count()
+  check_answer_layout('#exam-input','#exam-mark')
   page.locator('[name="exam-option"][value="0"]').check()
   page.locator('[name="exam-option"][value="1"]').check()
   page.locator('#exam-mark').click()
