@@ -1,0 +1,48 @@
+name: Publish Open Practice 2.0 release candidate
+on:
+  push:
+    branches: ['publish/2.0-rc.1']
+    paths: ['.github/workflows/publish-2.0-rc.1.yml']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '06db0f0dcab64d79eb59afef68c25797c41d674f'
+          persist-credentials: false
+      - name: Verify and package tested files
+        run: |
+          set -euo pipefail
+          sha256sum --check <<'SUMS'
+          fb2571fda0c8651f403b4c896bc6d107c275553e42d88e3aebb1d61573f030e8  OpenPractice.apk
+          599a475e30ff4713d07c6ba59719ac82b6ea0bdfbeb6e412d7f58c6a017eee9a  OpenPractice-Offline.html
+          SUMS
+          unzip -p OpenPractice.apk assets/practice.html | cmp - OpenPractice-Offline.html
+          zip -q -X OpenPractice-2.0-Android.zip OpenPractice.apk
+      - name: Publish release candidate with downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          Open Practice 2.0 首个发布候选版采用白底和低饱和蓝色。题干下方直接作答，收藏和「没把握」集中在题目底部。此版本沿用 1.8 的判分、计时、复习和备份格式。
+
+          ### 下载
+          - **OpenPractice-Offline.html**　下载后用浏览器打开，首次启动也可离线。
+          - **OpenPractice.apk**　Android 8 及以上可安装的预览包。
+          - **OpenPractice-2.0-Android.zip**　与上方相同的 APK。手机直接下载 APK 遇到问题时可下载 ZIP，解压后安装。
+
+          **从旧版 Android 预览包升级**　安装前请在旧版「管理进度 → 备份与恢复」导出全量备份。若 Android 提示签名冲突，确认备份文件已保存后，再卸载旧版、安装新版并恢复备份。
+
+          网页和离线 HTML 已通过浏览器回归测试及五种屏宽的布局检查。APK 已通过签名校验，包内页面与离线 HTML 一致。Android 真机验收和正式签名仍待完成。
+          NOTES
+          gh release create v2.0-rc.1 --repo ydsgFlash/open-practice --target 06db0f0dcab64d79eb59afef68c25797c41d674f \
+            --title 'Open Practice 2.0 RC1 · 白底学习界面' --prerelease \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            OpenPractice-Offline.html OpenPractice.apk OpenPractice-2.0-Android.zip
