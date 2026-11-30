@@ -1,3 +1,5 @@
+export const practiceStorageKey = id => id==='oop'?'oop-practice-progress-v1':'open-practice:'+id;
+
 export function normalizeOutput(value) {
   return String(value ?? '').replace(/\r\n?/g, '\n').split('\n')
     .map(line => line.trimEnd()).join('\n').trim();

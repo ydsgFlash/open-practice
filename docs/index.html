@@ -89,8 +89,21 @@
       </div>
     </form>
   </dialog>
-  <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button secondary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
+  <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button secondary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="button secondary" id="open-backup">备份与恢复</button><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
   
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <h2 id="backup-title">备份与恢复</h2>
+    <p>把题库、词表、收藏、练习进度和考试记录保存到同一个 JSON 文件。可用它在另一台设备恢复。</p>
+    <button type="button" class="button primary" id="download-backup">导出全量备份</button>
+    <hr>
+    <label class="file-field">选择备份文件<input type="file" id="backup-file" accept=".json,application/json"></label>
+    <p>恢复时会合并进度和收藏。同名但内容不同，或有两份不同的考试、拼写测试记录时，会保留备份副本。</p>
+    <p id="backup-status" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" class="button primary" id="restore-backup" disabled>恢复备份</button>
+      <button type="button" class="button secondary" id="close-backup">关闭</button>
+    </div>
+  </dialog>
   <script type="module" src="mobile.mjs"></script>
   <script type="module" src="start.mjs"></script>
 </body>

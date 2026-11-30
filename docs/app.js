@@ -1,4 +1,4 @@
-import { grade, freshProgress, sanitizeProgress, statistics, blankAnswers, gradeBlank, matchedPoints } from './core.mjs';
+import { practiceStorageKey, grade, freshProgress, sanitizeProgress, statistics, blankAnswers, gradeBlank, matchedPoints } from './core.mjs';
 import { createExamView, examStorageKey } from './exam.mjs';
 import { downloadStudyJson } from './bank-editor.mjs';
 import { showWords } from './words.mjs';
@@ -34,7 +34,7 @@ function useBank(item) {
   questions=new Map(bank.questions.map(q=>[q.id,q]));
   idSet=new Set(questions.keys());
   papers=new Map(bank.papers.map(p=>[p.id,p]));
-  STORAGE=bankId==='oop'?'oop-practice-progress-v1':'open-practice:'+bankId;
+  STORAGE=practiceStorageKey(bankId);
   progress=freshProgress();
   try {
     const value=localStorage.getItem(STORAGE);
@@ -376,7 +376,7 @@ remove(item) {
   if (bankId===item.id) useBank(quizzes[0]);
   let message='题库已删除';
   try {
-    localStorage.removeItem('open-practice:'+item.id);
+    localStorage.removeItem(practiceStorageKey(item.id));
     localStorage.removeItem(examStorageKey(item.id));
   } catch { message='题库已删除，但浏览器未能清除作答记录'; }
   render();

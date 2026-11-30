@@ -1,3 +1,4 @@
+import { connectBackup } from './backup.mjs';
 import { createBankManager, createQuestionEditor, gradingChanged } from './bank-editor.mjs';
 import { examStorageKey } from './exam.mjs';
 import { validateBank, validateCatalog } from './banks.mjs';
@@ -24,6 +25,7 @@ async function startLibrary(embedded) {
     {word:'compare',meaning:'比较；对照',example:'Compare your answer with the example.'},
     {word:'take notes',meaning:'记笔记',example:'I take notes when I read.'}
   ]}];
+  const builtins=[...quizzes,...words];
   const add=item=>(item.kind==='quiz'?quizzes:words).push(item);
   let db;
   try { db=await openMaterialStore(); (await allMaterials(db)).forEach(add); }
@@ -87,6 +89,18 @@ async function startLibrary(embedded) {
     }
   });
   const library=startPractice(quizzes,words,openImport,manageBank);
+  connectBackup({
+    db,builtins,
+    readMaterials:()=>allMaterials(db),
+    async refresh() {
+      const imported=await allMaterials(db);
+      quizzes.splice(0,quizzes.length);
+      words.splice(0,words.length);
+      [...builtins,...imported].forEach(add);
+      const activeId=localStorage.getItem('open-practice:last-quiz');
+      library.select(quizzes.find(item=>item.id===activeId) ?? quizzes[0]);
+    }
+  });
   async function storeItem(item,showImportStatus=true) {
     if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
     const repeated=await saveMaterial(db,item);

@@ -209,5 +209,60 @@ with sync_playwright() as p:
   assert not page.locator('.feedback').count()
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
   assert not errors,errors
-  print(url, 'passed')
+  page.locator('#bookmark-question').click()
+  page.locator('[data-choice="0"]').click()
+
+  def open_backup(tab):
+   tab.locator('#menu-btn').click()
+   tab.locator('#data-options').click()
+   tab.locator('#open-backup').click()
+   return tab.locator('#backup-dialog')
+
+  source_backup=open_backup(page)
+  with page.expect_download() as download:
+   source_backup.get_by_role('button',name='导出全量备份').click()
+  saved_bytes=Path(download.value.path()).read_bytes()
+  saved=json.loads(saved_bytes)
+  assert saved['format']=='open-practice-backup'
+  assert any(entry.get('words',{}).get('known') for entry in saved['entries'] if entry.get('words'))
+  original=next(entry for entry in saved['entries'] if entry['item']['title']=='期末复习改名')
+  assert original['practice']['saved']==['q1'] and original['practice']['answers']['q1']['status']=='correct'
+  assert original['exam']['automatic']
   ctx.close()
+
+  restored=browser.new_context(viewport={'width':390,'height':844})
+  page=restored.new_page()
+  page.set_default_timeout(6000)
+  page.goto(url)
+  expect(page.locator('h1')).to_have_text('我的题库')
+  upload('local.json',json.dumps({**q,'title':'期末复习改名'}),'2 道题')
+  local=page.get_by_role('heading',name='期末复习改名',exact=True)
+  backup=open_backup(page)
+  bad=json.loads(saved_bytes)
+  bad['entries'][-1]['item']['id']=''
+  page.locator('#backup-file').set_input_files({'name':'bad.json','mimeType':'application/json','buffer':json.dumps(bad).encode()})
+  expect(page.locator('#backup-status')).to_contain_text('无效')
+  expect(page.locator('#restore-backup')).to_be_disabled()
+  for attempt in range(2):
+   page.locator('#backup-file').set_input_files({'name':'backup.json','mimeType':'application/json','buffer':saved_bytes})
+   expect(page.locator('#backup-status')).to_contain_text('可恢复')
+   page.locator('#restore-backup').click()
+   expect(page.locator('#backup-status')).to_contain_text('恢复完成')
+  backup.get_by_role('button',name='关闭').click()
+  expect(local).to_be_visible()
+  restored_bank=page.locator('.paper-card').filter(has=page.get_by_role('heading',name='期末复习改名（备份）',exact=True))
+  expect(restored_bank).to_have_count(1)
+  restored_bank.get_by_role('button',name='刷题模式').click()
+  expect(page.locator('.feedback-status')).to_contain_text('回答正确')
+  expect(page.locator('#bookmark-question')).to_have_attribute('aria-pressed','true')
+  page.locator('#back-to-list').click()
+  restored_bank.get_by_role('link',name='考试模式').click()
+  page.get_by_role('link',name='查看上次成绩').click()
+  expect(page.locator('#exam-score')).to_have_text('0 / 2')
+  page.goto(url+'#words')
+  page.locator('#deck').select_option(label='verbs')
+  expect(page.locator('#word-count')).to_contain_text('已掌握 1 个')
+  page.locator('#test').click()
+  expect(page.locator('#position')).to_contain_text('1 / 1')
+  print(url, 'passed')
+  restored.close()
