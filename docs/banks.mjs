@@ -12,6 +12,15 @@ function ids(rows, name) {
   }
   return seen;
 }
+const nonemptyText = value => typeof value === 'string' && value.trim().length > 0;
+const textList = value => Array.isArray(value) && value.length > 0 && value.every(nonemptyText);
+const validRubric = rubric => Array.isArray(rubric) && rubric.length > 0 && rubric.every(item =>
+  nonemptyText(item?.point) && Array.isArray(item.alternatives) &&
+  item.alternatives.length > 0 && item.alternatives.every(textList));
+function validBlank(blank) {
+  return nonemptyText(blank) || textList(blank) ||
+    (textList(blank?.accepted) && (blank.rubric == null || validRubric(blank.rubric)));
+}
 export function validateCatalog(rows) { ids(rows, '题库目录'); }
 export function validateBank(bank) {
   check(bank.version === 1 && typeof bank.title === 'string', '题库标题或版本无效');
@@ -36,7 +45,13 @@ export function validateBank(bank) {
       if (q.type === 'judgment') require(q.options.length === 2, '判断题需要两个选项');
     } else if (q.type === 'output') require(typeof q.answer === 'string', '需要输出答案');
     else if (q.type === 'blanks') require(Array.isArray(q.answer) && q.answer.length && q.answer.every((a,i) => typeof q.code === 'string' && q.code.includes('[['+(i+1)+']]') && (typeof a === 'string' || Array.isArray(a) && a.length && a.every(s=>typeof s==='string'))), '空号与答案不匹配');
-    else if (q.type === 'design') require(typeof q.reference === 'string' && q.reference.trim(), '需要参考实现');
+    else if (q.type === 'fill') {
+      require(Array.isArray(q.answer) && q.answer.length > 0 && q.answer.every(validBlank),
+        '普通填空需要按空号提供答案或等价答案');
+    } else if (q.type === 'subjective') {
+      require(nonemptyText(q.answer), '主观题需要参考答案');
+      require(q.rubric == null || validRubric(q.rubric), '采分点需要 point 和非空的 alternatives 短语组');
+    } else if (q.type === 'design') require(typeof q.reference === 'string' && q.reference.trim(), '需要参考实现');
     else require(false, '未知题型');
   }
   check(used.size === papers.size, '每套试卷至少需要一道题');

@@ -5,6 +5,51 @@ export function normalizeOutput(value) {
 export function normalizeCode(value) {
   return String(value ?? '').replace(/\s+/g, '').replace(/;$/, '').trim();
 }
+// Preserve signs, decimal points, letter case and units in short answers.
+function normalizeText(value) {
+  return String(value ?? '').normalize('NFC').trim().replace(/\s+/g,' ');
+}
+function hasTerm(sentence, term) {
+  const literal=normalizeText(term).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const before=/^[a-z0-9]/i.test(term) ? '(^|[^a-z0-9_])' : '';
+  const after=/[a-z0-9]$/i.test(term) ? '($|[^a-z0-9_])' : '';
+  return new RegExp(before+literal+after).test(sentence);
+}
+const uncertainText=/不|没|未|并非|否认|相反|错误|无|除非|如果|是否|假如|[?？]|\b(?:not|never|false|no|without|neither|if|unless)\b|n['’]t\b/i;
+export function matchedPoints(input, rubric) {
+  const sentences=normalizeText(input).split(/[。！!；;]|\.(?:\s|$)/);
+  return rubric.map(point=>sentences.some(sentence=>{
+    // An isolated keyword inside a denial or a question is weak evidence.
+    if (uncertainText.test(sentence)) return false;
+    return point.alternatives.some(group=>group.every(term=>hasTerm(sentence,term)));
+  }));
+}
+function matchesReference(input, answers) {
+  const given=normalizeText(input);
+  return !!given && answers.some(answer=>given===normalizeText(answer));
+}
+function matchesRubric(input, rubric) {
+  if (!rubric?.length) return false;
+  if (uncertainText.test(input)) return false;
+  return matchedPoints(input,rubric).every(Boolean);
+}
+export function blankAnswers(blank) {
+  return typeof blank==='string'?[blank]:Array.isArray(blank)?blank:blank.accepted;
+}
+function decimalKey(input) {
+  const match=/^([+-]?)(\d+)(?:\.(\d+))?$/.exec(normalizeText(input));
+  if (!match) return null;
+  const whole=match[2].replace(/^0+(?=\d)/,''), fraction=(match[3] || '').replace(/0+$/,'');
+  const sign=match[1]==='-' && (whole!=='0' || fraction) ? '-' : '';
+  return sign+whole+(fraction?'.'+fraction:'');
+}
+export function gradeBlank(blank, input) {
+  const answers=blankAnswers(blank);
+  if (matchesReference(input,answers) || matchesRubric(input,blank.rubric)) return true;
+  const number=decimalKey(input), expected=answers.map(decimalKey);
+  if (!blank.rubric && number!==null && expected.every(value=>value!==null)) return expected.includes(number);
+  return null;
+}
 export function grade(question, input) {
   if (question.type === 'choice' || question.type === 'judgment') {
     return Number.isInteger(input) && input === question.answer;
@@ -15,6 +60,15 @@ export function grade(question, input) {
         const alternatives = Array.isArray(answer) ? answer : [answer];
         return alternatives.some(item => normalizeCode(item) === normalizeCode(input[i]));
       });
+  }
+  if (question.type === 'fill') {
+    if (!Array.isArray(input) || input.length!==question.answer.length) return null;
+    const results=question.answer.map((blank,i)=>gradeBlank(blank,input[i]));
+    return results.includes(false) ? false : results.includes(null) ? null : true;
+  }
+  if (question.type === 'subjective') {
+    const alternatives=[question.answer,...(question.accepted || [])];
+    return matchesReference(input,alternatives) || matchesRubric(input,question.rubric) ? true : null;
   }
   if (question.type === 'output') {
     const alternatives = [question.answer, ...(question.accepted || [])];
@@ -35,7 +89,7 @@ export function sanitizeProgress(data, ids) {
   }
   const output = freshProgress();
   for (const [id, answer] of Object.entries(data.answers || {})) {
-    if (!ids.has(id) || !answer || !['correct', 'incorrect', 'reviewed'].includes(answer.status)) continue;
+    if (!ids.has(id) || !answer || !['correct', 'incorrect', 'reviewed', 'pending'].includes(answer.status)) continue;
     const input = typeof answer.input === 'string' ? answer.input.slice(0, 50000)
       : Number.isInteger(answer.input) ? answer.input
       : Array.isArray(answer.input) ? answer.input.slice(0, 100).map(item => String(item).slice(0, 5000)) : '';
@@ -61,8 +115,9 @@ export function statistics(questions, answers) {
     if (answer) total.done++;
     if (answer?.status === 'correct') total.correct++;
     if (answer?.status === 'incorrect') total.incorrect++;
+    if (answer?.status === 'pending') total.pending++;
     if (answer?.status === 'reviewed') total.reviewed++;
     return total;
-  }, { done: 0, correct: 0, incorrect: 0, reviewed: 0 });
+  }, { done: 0, correct: 0, incorrect: 0, reviewed: 0, pending: 0 });
 }
 

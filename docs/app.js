@@ -1,14 +1,15 @@
-import { grade, freshProgress, sanitizeProgress, statistics } from './core.mjs';
+import { grade, freshProgress, sanitizeProgress, statistics, blankAnswers, gradeBlank, matchedPoints } from './core.mjs';
 import { showWords } from './words.mjs';
 export function startPractice(quizzes, wordLists, openImport) {
 const root = document.getElementById('main');
 let bank, bankId, idSet, questions, papers, STORAGE, progress;
 const wordState={id:'',mode:'cards'};
 try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
-const types = { choice:'单选题', judgment:'判断题', output:'输出题', blanks:'程序填空', design:'综合编程' };
+const types = { choice:'单选题', judgment:'判断题', output:'输出题', blanks:'程序填空', fill:'填空题', subjective:'主观题', design:'综合编程' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 let filter = { type:'all', search:'' };
+const hasBlanks = q => q.type==='blanks' || q.type==='fill';
 let activeList = [];
 let copyBlocks = [];
 let storageWarned = false;
@@ -122,7 +123,7 @@ function renderCollection(view) {
     document.getElementById('practice-filtered').disabled=!activeList.length;
     document.getElementById('question-list').innerHTML=activeList.map(q=>{
       const answer=progress.answers[q.id];
-      return '<button class="question-row" data-open-question="'+q.id+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+esc(papers.get(q.paper).title)+' · '+types[q.type]+'</small></span><span class="row-end">'+(answer?.status==='correct'?'已答对':answer?.status==='incorrect'?'待重练':answer?'已查看':'未作答')+' ↗</span></button>';
+      return '<button class="question-row" data-open-question="'+q.id+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+esc(papers.get(q.paper).title)+' · '+types[q.type]+'</small></span><span class="row-end">'+(answer?.status==='correct'?'已答对':answer?.status==='incorrect'?'待重练':answer?.status==='pending'?'待核对':answer?'已查看':'未作答')+' ↗</span></button>';
     }).join('')||'<div class="empty-state"><div class="empty-symbol" aria-hidden="true">'+(view==='wrong'?'✓':'☆')+'</div><h3>'+ (base.length?'没有符合筛选的题目':view==='wrong'?'还没有错题':'还没有收藏题目')+'</h3><p>'+(view==='wrong'?'作答后，答错的题会保存在这里。':'练题时点击题目右上角的星标，即可收藏。')+'</p><a class="button secondary" href="#papers">去选题库</a></div>';
     document.querySelectorAll('[data-open-question]').forEach(button=>button.onclick=()=>{
       const id=button.dataset.openQuestion;
@@ -141,21 +142,31 @@ function currentQuestion() {
   return session ? questions.get(session.ids[session.index]) : null;
 }
 function explanationHTML(q,answer) {
-  let status=answer.status==='correct'?'回答正确':answer.status==='incorrect'?'这题需要再想一想':'已展开参考解析';
-  const className=answer.status==='incorrect'?'bad':answer.status==='reviewed'?'neutral':'';
+  const status={correct:'回答正确',incorrect:'这题需要再想一想',pending:'待核对 · 有内容未能自动确认',reviewed:'已展开参考解析'}[answer.status];
+  const className=answer.status==='incorrect'?'bad':['pending','reviewed'].includes(answer.status)?'neutral':'';
   let correct = '';
   if (['choice','judgment'].includes(q.type)) {
     const prefix=q.type==='choice'?String.fromCharCode(65+q.answer)+' · ':'';
     correct=prefix+q.options[q.answer];
-  } else if (q.type==='blanks') {
-    correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+(Array.isArray(value)?value.join(' 或 '):value)).join('\n');
-  } else if(q.type==='output') correct=q.answer;
+  } else if (hasBlanks(q)) {
+    correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+blankAnswers(value).join(' 或 ')).join('\n');
+  } else if (q.type==='output' || q.type==='subjective') correct=q.answer;
   let html='<section class="feedback" aria-label="作答结果与解析"><div class="feedback-status '+className+'" role="status">'+(answer.status==='correct'?'✓ ':answer.status==='incorrect'?'↺ ':'↳ ')+status+'</div>';
   if(correct) html+='<div class="answer-box"><small>参考答案</small><pre>'+esc(correct)+'</pre></div>';
+  if (q.type==='fill' && !answer.revealed && Array.isArray(answer.input)) {
+    const results=q.answer.map((blank,i)=>gradeBlank(blank,answer.input[i]));
+    html+='<p class="tiny-hint">'+results.map((result,i)=>
+      '第 '+(i+1)+' 空：'+(result===true?'符合答案':result===false?'数值不符':'待核对')).join(' · ')+'</p>';
+  }
+  if (q.type==='subjective' && q.rubric?.length) {
+    const points=matchedPoints(answer.input,q.rubric);
+    html+='<div class="answer-box"><small>采分点</small><ul>'+q.rubric.map((item,i)=>
+      '<li>'+esc(item.point)+(answer.status==='pending'?(points[i]?'（检测到相关表述）':'（请核对）'):'')+'</li>').join('')+'</ul></div>';
+  }
   if(q.issue) html+='<div class="notice">'+esc(q.issue)+'</div>';
   html+='<div class="explanation">'+q.explanation.map(part=>'<h3>'+esc(part.title)+'</h3><p>'+esc(part.text)+'</p>'+(part.code?codeBox(part.code,'解析中的代码'):'')).join('')+'</div>';
   if(q.reference) html+=codeBox(q.reference,'参考实现');
-  if(q.type==='design') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
+  if (q.type==='design' || q.type==='subjective' || q.type==='fill') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
   html+='</section>';
   return html;
 }
@@ -195,12 +206,12 @@ function renderPractice(index) {
     delete progress.answers[q.id];persist();renderPractice(session.index);refreshSidebar(null);
   });
   document.getElementById('submit-answer')?.addEventListener('click',()=>{
-    const value=q.type==='blanks'?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input').value;
+    const value=hasBlanks(q)?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input').value;
     if(Array.isArray(value)?value.some(x=>!x.trim()):!value.trim())return toast('先填写答案，再核对解析');
     submitAnswer(q,value);
   });
   document.getElementById('reveal-answer')?.addEventListener('click',()=>{
-    let input=q.type==='blanks'?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input')?.value||'';
+    let input=hasBlanks(q)?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input')?.value||'';
     progress.answers[q.id]={status:'reviewed',input,revealed:true,at:Date.now()};
     persist();renderPractice(session.index);refreshSidebar(null);
   });
@@ -219,16 +230,17 @@ function answerArea(q,answer) {
   }
   const locked=!!answer;
   let html='';
-  if(q.type==='blanks') {
+  if(hasBlanks(q)) {
     html='<div class="blank-inputs">'+q.answer.map((_,i)=>'<div class="blank-row"><label for="blank-'+i+'">[['+(i+1)+']]</label><input id="blank-'+i+'" data-blank="'+i+'" spellcheck="false" autocomplete="off" value="'+esc(answer?.input?.[i]||'')+'" '+(locked?'readonly':'')+'></div>').join('')+'</div>';
   } else {
-    html='<label class="q-input-label" for="answer-input">'+(q.type==='design'?'写下你的实现或思路':'填写输出结果')+'</label><textarea id="answer-input" class="answer-input" spellcheck="false" placeholder="'+(q.type==='design'?'在这里草拟代码，再对照参考实现自评。':'逐行输入程序输出…')+'" '+(locked?'readonly':'')+'>'+esc(answer?.input||'')+'</textarea>';
+    html='<label class="q-input-label" for="answer-input">'+(q.type==='design'?'写下你的实现或思路':q.type==='subjective'?'写下你的答案':'填写输出结果')+'</label><textarea id="answer-input" class="answer-input" spellcheck="false" placeholder="'+(q.type==='design'?'在这里草拟代码，再对照参考实现自评。':q.type==='subjective'?'用自己的话回答…':'逐行输入程序输出…')+'" '+(locked?'readonly':'')+'>'+esc(answer?.input||'')+'</textarea>';
   }
-  if(!locked)html+='<div class="input-actions">'+(q.type!=='design'?'<button class="button primary" id="submit-answer">提交并查看解析</button>':'')+'<button class="button secondary" id="reveal-answer">'+(q.type==='design'?'展开参考实现与解析':'直接看解析')+'</button></div><p class="tiny-hint">'+(q.type==='blanks'?'自动核对忽略空白差异；其他等价实现可对照解析。':q.type==='design'?'此类题按参考实现自评，网页不运行提交代码。':'保留行序，忽略末尾空格；原题的错误会在解析中注明。')+'</p>';
+  if(!locked)html+='<div class="input-actions">'+(q.type!=='design'?'<button class="button primary" id="submit-answer">提交并查看解析</button>':'')+'<button class="button secondary" id="reveal-answer">'+(q.type==='design'?'展开参考实现与解析':'直接看解析')+'</button></div><p class="tiny-hint">'+(q.type==='blanks'?'自动核对忽略空白差异；其他等价实现可对照解析。':q.type==='design'?'对照参考实现自评。':q.type==='subjective'||q.type==='fill'?'系统按等价答案和已配置的采分点判断。待核对时可对照参考答案自评。':'按原顺序输入各行，行末空格可省略。')+'</p>';
   return html;
 }
 function submitAnswer(q,input) {
-  progress.answers[q.id]={status:grade(q,input)?'correct':'incorrect',input,revealed:false,at:Date.now()};
+  const result=grade(q,input);
+  progress.answers[q.id]={status:result===true?'correct':result===false?'incorrect':'pending',input,revealed:false,at:Date.now()};
   persist();renderPractice(progress.session.index);refreshSidebar(null);
   requestAnimationFrame(()=>root.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'}));
 }
@@ -247,8 +259,9 @@ function renderSummary() {
     (untouched.length?'<button class="button primary" id="continue-remaining">继续未答题 →</button>':'')+
     (wrong.length?'<button class="button secondary" id="retry-wrong">重练本轮错题</button>':'')+
     '<a class="button secondary" href="#papers">返回我的题库</a></div>'+
+    (stats.pending?'<p class="tiny-hint">'+stats.pending+' 道题待核对，可点题号查看参考答案。</p>':'')+
     (stats.reviewed?'<p class="tiny-hint">另有 '+stats.reviewed+' 道题仅查看了解析，未计为答对。</p>':'')+'</section>'+
-    '<div class="question-list">'+qs.map((q,i)=>'<button class="question-row" data-result="'+i+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+types[q.type]+'</small></span><span class="row-end">'+({correct:'✓ 已掌握',incorrect:'↺ 待重练',reviewed:'已查看解析'}[progress.answers[q.id]?.status]||'未作答')+'</span></button>').join('')+'</div>';
+    '<div class="question-list">'+qs.map((q,i)=>'<button class="question-row" data-result="'+i+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+types[q.type]+'</small></span><span class="row-end">'+({correct:'✓ 已掌握',incorrect:'↺ 待重练',reviewed:'已查看解析',pending:'待核对'}[progress.answers[q.id]?.status]||'未作答')+'</span></button>').join('')+'</div>';
   document.getElementById('continue-remaining')?.addEventListener('click',()=>{location.hash='#practice/'+session.ids.indexOf(untouched[0].id);});
   document.getElementById('retry-wrong')?.addEventListener('click',()=>{
     for(const q of wrong) delete progress.answers[q.id];

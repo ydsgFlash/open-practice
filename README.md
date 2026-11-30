@@ -6,8 +6,8 @@ Open Practice 是一个离线学习工具。在网页或 Android 应用内导入
 
 | 想怎么用 | 下载 | 内置题库 |
 |---|---|---|
-| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 面向对象程序设计共 6 套、154 题，另附 3 道数据结构示例 |
-| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 5 道原创数据结构示例，覆盖全部五种题型 |
+| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 面向对象程序设计共 6 套、154 题，另附 7 道数据结构示例 |
+| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 7 道原创数据结构示例，覆盖全部七种题型 |
 
 下载 HTML 后用浏览器打开；Android 下载 APK 后安装。首页的 **＋ 导入文件** 会调用本机文件选择器。两种版本都可在断网时首次打开、导入和学习。
 
@@ -30,6 +30,17 @@ take notes,记笔记,I take notes when I read.
 
 JSON 词表可写成 `{"title":"我的词表","words":[{"word":"recall","meaning":"回忆起","example":"Try to recall the word."}]}`。导入后可从「我的词汇表」切换不同的词表。
 
+## 题型与自动判分
+
+| 题型 | 判分方式 |
+|---|---|
+| 单选、判断 | 选完即时判分并显示解析 |
+| 普通填空 | 逐空核对，认可题库列出的等价写法。纯数字兼容等值小数。描述型填空还可配置采分点 |
+| 主观题 | 对照参考答案或按采分点匹配表述。支持多组等价短语，可用自己的话作答 |
+| 程序填空、输出、综合设计 | 核对代码填空或程序输出，综合设计对照参考实现自评 |
+
+文字判分在设备上离线完成，依赖题库提供的等价答案和采分点。遇到未覆盖的表述，页面会标记「待核对」，并显示参考答案，可自行标记掌握或加入错题本。与语文阅读、论述等开放题相关的内容，建议在题库中列出主要采分点和几组完整的等价表达。
+
 ## 让 AI 帮你整理题库或词表
 
 复制下方提示词，把原始试题和答案一起附上。将 AI 输出保存成 UTF-8 的 `.json` 文件，然后在应用中点击「导入文件」。已有的含 papers、topics 和 questions 的旧题库也可以直接导入。
@@ -43,7 +54,9 @@ JSON 词表可写成 `{"title":"我的词表","words":[{"word":"recall","meaning
 choice 单选：options 是按原顺序的选项字符串数组，answer 是从 0 开始的整数。
 judgment 判断：options 固定为 ["正确","错误"]，answer 为 0 或 1。
 output 输出：answer 写完整输出字符串，保留换行，可用 accepted 字符串数组列等价输出。
-blanks 填空：code 用 [[1]]、[[2]] 依次标空，answer 按空号列答案字符串，每空也可用字符串数组列出等价写法。
+fill 普通填空：题干用 [[1]]、[[2]] 依次标空，answer 按空号列出答案。每空可写字符串、等价答案的字符串数组，或者 {"accepted":["参考答案","等价答案"],"rubric":[...]}。单位和正负号要准确，需认可的其他写法请明确列出。
+subjective 主观题：answer 写完整参考答案，accepted 可列不同表述的完整答案。rubric 是采分点数组，每项形如 {"point":"新任务加入队尾","alternatives":[["加入队尾"],["排到队列末尾"],["新任务","追加到队尾"]]}。同一小组里的短语要同时出现在同一句中，命中任意一组即可匹配该采分点。为每个必要采分点提供多组体现完整含义的短语，不要只用宽泛词；对需要否定或转折的正确表述，另列为完整等价答案。
+blanks 程序填空：code 用 [[1]]、[[2]] 依次标空，answer 按空号列答案字符串，每空也可用字符串数组列出等价写法。
 design 综合设计：reference 写可供自评的完整参考解法。
 
 示例：{"version":1,"title":"我的练习","questions":[{"id":"q1","no":"1","type":"choice","title":"队首元素","stem":"空队列依次入队 A、B，再出队一次，此时谁在队首？","options":["A","B"],"answer":1,"explanation":"队列先进先出，先入队的 A 已出队，队首为 B。"}]}
