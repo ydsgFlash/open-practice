@@ -13,7 +13,7 @@ Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('CHROME_PATH'),args=['--no-sandbox'])
  for url in [f'http://127.0.0.1:{server.server_port}/',(root/'OpenPractice-Offline.html').as_uri()]:
-  ctx=browser.new_context(viewport={'width':390,'height':844});page=ctx.new_page();page.set_default_timeout(6000)
+  ctx=browser.new_context(reduced_motion='reduce',viewport={'width':390,'height':844});page=ctx.new_page();page.set_default_timeout(6000)
   errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(url);expect(page.locator('h1')).to_have_text('我的题库')
   assert page.locator('a[href^="#topic"]').count()==0
@@ -57,6 +57,8 @@ with sync_playwright() as p:
   page.goto(url+'#papers')
   page.locator('.paper-card').filter(has_text='数据结构入门').get_by_role('button',name='刷题模式').click()
   page.locator('[data-dot="5"]').click()
+  expect(page.locator('#blank-0')).to_be_visible()
+  expect(page.locator('#previous')).to_be_enabled()
   check_peers('#previous, #next')
   page.locator('#blank-0').fill('FIFO')
   page.locator('#blank-1').fill('后入先出')
