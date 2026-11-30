@@ -4,8 +4,8 @@ Open Practice 是一个离线学习工具。在网页或 Android 应用内导入
 
 ## 直接下载
 
-| 想怎么用 | 下载 | 内置题库 |
-|---|---|---|
+| 想怎么用 | 下载 | 
+|---|---|
 | 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 
 | 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 
 
