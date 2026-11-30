@@ -48,7 +48,7 @@ export function sanitizeProgress(data, ids) {
     const valid = [...new Set(session.ids.filter(id => ids.has(id)))];
     if (valid.length) output.session = {
       ids: valid, name: String(session.name || '继续练习').slice(0, 120),
-      back: /^#(?:papers|topics|wrong|saved|topic\/[\w-]+)$/.test(session.back) ? session.back : '#papers',
+      back: /^#(?:papers|wrong|saved)$/.test(session.back) ? session.back : '#papers',
       index: Math.max(0, Math.min(valid.length - 1, Math.floor(Number(session.index) || 0)))
     };
   }

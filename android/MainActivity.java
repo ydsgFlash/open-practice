@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
         page.getSettings().setJavaScriptEnabled(true);
         page.getSettings().setDomStorageEnabled(true);
         page.getSettings().setAllowFileAccess(false);
-        page.getSettings().setAllowContentAccess(false);
+        page.getSettings().setAllowContentAccess(true);
         page.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 return !("https".equals(req.getUrl().getScheme()) &&
@@ -35,7 +35,11 @@ public final class MainActivity extends Activity {
                                                        FileChooserParams params) {
                 if (fileSelection != null) fileSelection.onReceiveValue(null);
                 fileSelection = callback;
-                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("application/json");
+                String[] accepted = params.getAcceptTypes();
+                boolean progressOnly = accepted != null && accepted.length == 1
+                    && "application/json".equals(accepted[0]);
+                Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .setType(progressOnly ? "application/json" : "*/*");
                 pick.addCategory(Intent.CATEGORY_OPENABLE);
                 startActivityForResult(pick, 1);
                 return true;

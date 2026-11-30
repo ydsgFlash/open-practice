@@ -6,7 +6,7 @@ function ids(rows, name) {
   check(Array.isArray(rows) && rows.length > 0, name + ' 不能为空');
   const seen = new Set();
   for (const row of rows) {
-    check(safeId.test(row.id) && typeof row.id === 'string' && !seen.has(row.id), name + ' ID 无效或重复');
+    check(safeId.test(row.id) && typeof row.id === 'string' && !(row.id in Object.prototype) && !seen.has(row.id), name + ' ID 无效或重复');
     check(typeof row.title === 'string' && row.title.trim(), row.id + ' 缺少标题');
     seen.add(row.id);
   }
@@ -15,16 +15,22 @@ function ids(rows, name) {
 export function validateCatalog(rows) { ids(rows, '题库目录'); }
 export function validateBank(bank) {
   check(bank.version === 1 && typeof bank.title === 'string', '题库标题或版本无效');
-  const papers = ids(bank.papers, '试卷'), topics = ids(bank.topics, '专题');
+  const papers = ids(bank.papers, '试卷');
+  const topics = bank.topics?.length ? ids(bank.topics, '专题') : new Set();
   ids(bank.questions, '题目');
   const used = new Set();
   for (const q of bank.questions) {
     const require = (ok, msg) => check(ok, q.id + '：' + msg);
     require(papers.has(q.paper), '试卷不存在');
     used.add(q.paper);
-    require(Array.isArray(q.topics) && q.topics.length && q.topics.every(t => topics.has(t)), '专题不存在');
+    require(Array.isArray(q.topics) && q.topics.every(t => topics.has(t)), '专题不存在');
     require(typeof q.stem === 'string' && q.stem.trim() && q.no != null, '需要题干和题号');
     require(Array.isArray(q.explanation) && q.explanation.length && q.explanation.every(p => typeof p.text === 'string' && p.text.trim()), '需要解析');
+    require(q.code == null || typeof q.code === 'string', '代码需要使用字符串');
+    require(q.reference == null || typeof q.reference === 'string', '参考解法需要使用字符串');
+    require(q.explanation.every(p=>p.code == null || typeof p.code === 'string'), '解析代码需要使用字符串');
+    require(q.images == null || Array.isArray(q.images) && q.images.every(s=>typeof s==='string'), '图片列表格式无效');
+    require(q.accepted == null || Array.isArray(q.accepted) && q.accepted.every(s=>typeof s==='string'), '等价答案需要使用字符串数组');
     if (q.type === 'choice' || q.type === 'judgment') {
       require(Array.isArray(q.options) && q.options.length >= 2 && q.options.every(v => typeof v === 'string') && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length, '选项或答案无效');
       if (q.type === 'judgment') require(q.options.length === 2, '判断题需要两个选项');

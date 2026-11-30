@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#173e35">
-  <meta name="description" content="多科目题库，按整套或专题练习，作答后查看详细解析。">
+  <meta name="description" content="导入题库或词汇表，按库练题、背单词与测试拼写。">
   <title>Open Practice 刷题室</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -14,24 +14,25 @@
   <a class="skip-link" href="#main">跳到主要内容</a>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="#papers" aria-label="Open Practice 刷题室首页"><span class="brand-icon">{ }</span><span>Open Practice 刷题室<small>开放题库</small></span></a>
+      <a class="brand" href="#papers" aria-label="Open Practice 刷题室首页"><span class="brand-icon">{ }</span><span>Open Practice 刷题室<small>本地学习</small></span></a>
       <nav aria-label="主要导航">
-        <a href="#papers" data-nav="papers"><span class="nav-icon">▤</span>整套练习</a>
-        <a href="#topics" data-nav="topics"><span class="nav-icon">⌘</span>专题练习</a>
+        <a href="#papers" data-nav="papers"><span class="nav-icon">▤</span>我的题库</a>
+        <a href="#words" data-nav="words"><span class="nav-icon">Aa</span>我的词汇表</a>
         <a href="#wrong" data-nav="wrong"><span class="nav-icon">↺</span>错题本<span id="wrong-count" class="nav-count"></span></a>
         <a href="#saved" data-nav="saved"><span class="nav-icon">☆</span>收藏夹<span id="saved-count" class="nav-count"></span></a>
       </nav>
       <div class="side-bottom"><div class="mini-progress"><span>已练习</span><strong id="all-progress">0 / 0</strong></div><div class="thin-bar"><i id="all-progress-bar"></i></div><p>练习进度保存在当前浏览器</p><button class="text-btn" id="data-options">管理进度</button></div>
     </aside>
     <div class="body-area">
-      <header class="topbar"><button id="menu-btn" class="icon-button" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 整套练习</div><label class="bank-picker">题库 <select id="bank-picker" aria-label="选择题库"></select></label></header>
+      <header class="topbar"><button id="menu-btn" class="icon-button" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 我的题库</div><button id="open-import" class="button primary">＋ 导入文件</button></header>
       <main id="main" tabindex="-1"><div class="loading">正在载入题库…</div></main>
       <footer class="site-footer"><button class="text-btn" id="mobile-install">安装到桌面</button><span id="offline-state" role="status">正在准备离线题库…</span></footer>
       <dialog id="install-panel"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>安装到桌面</h2><p>Android 可在 Chrome 菜单中选择「添加到主屏幕」或「安装应用」。</p><p>iPhone 可在 Safari 的分享菜单中选择「添加到主屏幕」。</p><p>首次打开时保持联网，等页面显示「本机已缓存题库」再离线使用。</p></dialog>
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button primary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空全部练习进度</button></dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title"><h2 id="import-title">导入学习资料</h2><p>题库选 JSON；词汇表选 CSV、TSV、TXT 或 JSON。表格每行一个词，前两列为单词、释义，第三列可放例句。</p><label class="file-field">选择本机文件<input id="material-file" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain,text/tab-separated-values"></label><p id="import-status" role="status" aria-live="polite"></p><button type="button" class="button secondary" data-close>关闭</button></dialog>
+  <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button primary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
   
   <script type="module" src="mobile.mjs"></script>
   <script type="module" src="start.mjs"></script>

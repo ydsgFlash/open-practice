@@ -1,22 +1,33 @@
 import { grade, freshProgress, sanitizeProgress, statistics } from './core.mjs';
-export function startPractice(bank, bankId) {
+import { showWords } from './words.mjs';
+export function startPractice(quizzes, wordLists, openImport) {
 const root = document.getElementById('main');
-const idSet = new Set(bank.questions.map(q => q.id));
-const questions = new Map(bank.questions.map(q => [q.id, q]));
-const topics = new Map(bank.topics.map(t => [t.id, t]));
-const papers = new Map(bank.papers.map(p => [p.id, p]));
+let bank, bankId, idSet, questions, papers, STORAGE, progress;
+const wordState={id:'',mode:'cards'};
+try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
 const types = { choice:'单选题', judgment:'判断题', output:'输出题', blanks:'程序填空', design:'综合编程' };
-const STORAGE = bankId === 'oop' ? 'oop-practice-progress-v1' : 'open-practice:' + bankId;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-let progress = freshProgress();
-let filter = { type:'all', paper:'all', search:'' };
+
+let filter = { type:'all', search:'' };
 let activeList = [];
 let copyBlocks = [];
 let storageWarned = false;
-try {
-  const value = localStorage.getItem(STORAGE);
-  if (value) progress = sanitizeProgress(JSON.parse(value), idSet);
-} catch { /* A damaged or unavailable store should not prevent practice. */ }
+function useBank(item) {
+  bank=item.bank; bankId=item.id;
+  questions=new Map(bank.questions.map(q=>[q.id,q]));
+  idSet=new Set(questions.keys());
+  papers=new Map(bank.papers.map(p=>[p.id,p]));
+  STORAGE=bankId==='oop'?'oop-practice-progress-v1':'open-practice:'+bankId;
+  progress=freshProgress();
+  try {
+    const value=localStorage.getItem(STORAGE);
+    if (value) progress=sanitizeProgress(JSON.parse(value),idSet);
+    localStorage.setItem('open-practice:last-quiz',bankId);
+  } catch {}
+}
+let initial=new URLSearchParams(location.search).get('bank');
+try { initial ||= localStorage.getItem('open-practice:last-quiz') || localStorage.getItem('portable-bank'); } catch {}
+useBank(quizzes.find(q=>q.id===initial) || quizzes[0]);
 function persist() {
   progress.updatedAt = Date.now();
   try { localStorage.setItem(STORAGE, JSON.stringify(progress)); }
@@ -45,8 +56,6 @@ function codeBox(code, label=bank.codeLabel || '代码') {
   const index = copyBlocks.push(code) - 1;
   return '<div class="codebox"><div class="code-label"><span>'+esc(label)+'</span><button class="copy-btn" data-copy="'+index+'">复制代码</button></div><pre><code>'+highlight(code)+'</code></pre></div>';
 }
-function paperQuestions(paper) { return bank.questions.filter(q => q.paper === paper); }
-function topicName(id) { return topics.get(id)?.title || id; }
 function refreshSidebar(view) {
   document.querySelectorAll('[data-nav]').forEach(el => {
     const selected = el.dataset.nav === view;
@@ -66,83 +75,45 @@ function startSession(ids, name, back='#papers') {
   location.hash = '#practice/0';
   if (location.hash === '#practice/0') render();
 }
-function continuePaper(id) {
-  const list = paperQuestions(id), previous = progress.session;
-  if (previous && previous.ids.length === list.length &&
-      previous.ids.every((q, i) => q === list[i].id)) {
-    location.hash = '#practice/' + previous.index;
-    return;
-  }
-  startSession(list.map(q=>q.id), papers.get(id).title);
+function header(title,subtitle) {
+  return '<div class="intro-row"><div><h1>'+esc(title)+'</h1><p class="subtitle">'+esc(subtitle)+'</p></div></div>';
 }
-function header(eyebrow, title, subtitle, stats=false) {
-  return '<div class="intro-row"><div><p class="page-eyebrow">'+esc(eyebrow)+'</p><h1>'+esc(title)+'</h1><p class="subtitle">'+esc(subtitle)+'</p></div>'+
-    (stats ? '<div class="stat-strip"><div><strong>'+bank.papers.length+'</strong><small>份试卷与练习</small></div><div><strong>'+bank.questions.length+'</strong><small>道题逐题解析</small></div></div>' : '')+'</div>';
-}
-function renderPapers() {
-  root.innerHTML = header('Practice by paper','从一套题，开始复习','选择试卷开始练习，作答后查看解析。', true) +
-    '<section class="continue-card"><div><p class="overline">'+(progress.session?'上次的练习':'开始今天的练习')+'</p><h2>'+esc(progress.session?.name || bank.papers[0].title)+'</h2><p>'+
-    (progress.session ? '第 '+(progress.session.index+1)+' / '+progress.session.ids.length+' 题 · 已自动保存' : paperQuestions(bank.papers[0].id).length+' 道题')+
-    '</p></div><div class="motif" aria-hidden="true">{ }</div><button class="button" id="continue-practice">'+(progress.session?'继续练习':'开始练习')+' <span>↗</span></button></section>'+
-    '<div class="section-toolbar"><h2>全部试卷与练习</h2><label class="search"><span aria-hidden="true">⌕</span><input id="paper-search" type="search" placeholder="搜索年份或试卷" aria-label="搜索试卷"></label></div>'+
-    '<div class="paper-grid" id="paper-grid"></div>';
-  showPaperCards('');
-  document.getElementById('paper-search').addEventListener('input', e => showPaperCards(e.target.value));
-  document.getElementById('continue-practice').onclick = () => {
-    if (progress.session) location.hash = '#practice/'+progress.session.index;
-    else continuePaper(bank.papers[0].id);
-  };
-}
-function showPaperCards(search) {
-  const items = bank.papers.filter(p=>(p.title+p.year).toLowerCase().includes(search.toLowerCase()));
-  const grid = document.getElementById('paper-grid');
-  grid.innerHTML = items.map((p,index) => {
-    const qs = paperQuestions(p.id), stats = statistics(qs,progress.answers);
-    const kindCounts = Object.entries(types).map(([type, label]) => {
-      const count = qs.filter(q=>q.type===type).length;
-      return count ? label+' '+count : '';
-    }).filter(Boolean).join(' · ');
-    return '<article class="paper-card"><div class="paper-top"><span class="paper-icon" aria-hidden="true">'+(p.id==='ex'?'⌘':'▤')+'</span><span class="small-note">'+esc(p.kind)+'</span></div>'+
-      '<h3>'+esc(p.title)+'</h3><div class="paper-details">'+kindCounts+'</div><div class="card-bottom"><span class="card-progress">'+(stats.done ? '已练 '+stats.done+' / '+qs.length : qs.length+' 道题 · 尚未开始')+'</span>'+
-      '<button class="start-link" data-paper="'+p.id+'">'+(stats.done?'继续练习':'开始练习')+' <span aria-hidden="true">↗</span></button></div></article>';
-  }).join('') || '<div class="empty-state">没有找到对应试卷</div>';
-  grid.querySelectorAll('[data-paper]').forEach(button=>button.onclick=()=>continuePaper(button.dataset.paper));
-}
-function renderTopics() {
-  root.innerHTML = header('Practice by topic','按专题，把知识串起来','跨年份集中练习一个知识点。综合题可属于多个专题。') +
-    '<div class="topics-grid">'+bank.topics.map(topic=>{
-      const qs=bank.questions.filter(q=>q.topics.includes(topic.id));
-      const stats=statistics(qs,progress.answers);
-      return '<a href="#topic/'+topic.id+'" class="topic-card"><div class="topic-icon" aria-hidden="true">'+esc(topic.icon)+'</div><h3>'+esc(topic.title)+'</h3><p>'+esc(topic.description)+'</p><div class="topic-tail"><span>'+qs.length+' 题'+(stats.done?' · 已练 '+stats.done:'')+'</span><span aria-hidden="true">↗</span></div></a>';
+function renderBanks() {
+  root.innerHTML='<div class="section-toolbar"><h1>我的题库</h1><button class="button secondary" id="import-quiz">导入题库</button></div>'+
+    '<div class="paper-grid">'+quizzes.map((item,i)=>{
+      const count=item.bank.questions.length;
+      return '<article class="paper-card"><p class="small-note">'+count+' 道题</p><h2>'+esc(item.title)+'</h2>'+
+        '<button class="button primary" data-bank="'+i+'">进入练习 →</button></article>';
     }).join('')+'</div>';
+  document.getElementById('import-quiz').onclick=openImport;
+  root.querySelectorAll('[data-bank]').forEach(button=>button.onclick=()=>{
+    useBank(quizzes[Number(button.dataset.bank)]);
+    const ids=bank.questions.map(q=>q.id), session=progress.session;
+    if (session && session.ids.length===ids.length && session.ids.every((id,i)=>id===ids[i])) {
+      location.hash='#practice/'+session.index;
+    } else startSession(ids,bank.title);
+  });
 }
 function questionFilters() {
   return '<div class="filters"><select id="type-filter" aria-label="筛选题型"><option value="all">全部题型</option>'+Object.entries(types).map(([id,label])=>'<option value="'+id+'" '+(filter.type===id?'selected':'')+'>'+label+'</option>').join('')+'</select>'+
-    '<select id="source-filter" aria-label="筛选试卷"><option value="all">全部试卷</option>'+bank.papers.map(p=>'<option value="'+p.id+'" '+(filter.paper===p.id?'selected':'')+'>'+esc(p.title)+'</option>').join('')+'</select>'+
     '<label class="search filter-search"><span aria-hidden="true">⌕</span><input id="question-search" type="search" placeholder="搜索题干或代码" value="'+esc(filter.search)+'" aria-label="搜索题目"></label></div>';
 }
 function filterQuestions(list) {
   const search = filter.search.toLowerCase().trim();
   return list.filter(q=>(filter.type==='all'||q.type===filter.type) &&
-    (filter.paper==='all'||q.paper===filter.paper) &&
     (!search||(q.title+' '+q.stem+' '+q.code+' '+q.no).toLowerCase().includes(search)));
 }
-function renderCollection(view, topicId) {
-  const topic = topics.get(topicId);
-  let title, description, base, eyebrow;
-  if (view==='topic') {
-    if (!topic) { location.hash='#topics'; return; }
-    title=topic.title; eyebrow='Practice by topic'; description=topic.description;
-    base=bank.questions.filter(q=>q.topics.includes(topicId));
-  } else if (view==='wrong') {
-    title='把错过的题，再练一遍'; eyebrow='Review mistakes';
+function renderCollection(view) {
+  let title,description,base;
+  if (view==='wrong') {
+    title='把错过的题，再练一遍';
     description='记录最近一次答错的题。重新答对后，自动移出错题本。';
     base=bank.questions.filter(q=>progress.answers[q.id]?.status==='incorrect');
   } else {
-    title='收藏夹'; eyebrow='Saved questions'; description='收好需要反复推敲的代码和概念。';
+    title='收藏夹'; description='这里显示当前题库里收藏的题目。';
     base=bank.questions.filter(q=>progress.saved.includes(q.id));
   }
-  root.innerHTML=header(eyebrow,title,description)+
+  root.innerHTML=header(title,description)+
     '<div class="section-toolbar"><h2 id="collection-count"></h2><button id="practice-filtered" class="button primary">练习当前题目 <span>↗</span></button></div>'+
     questionFilters()+'<div id="question-list" class="question-list"></div>';
   function update() {
@@ -152,7 +123,7 @@ function renderCollection(view, topicId) {
     document.getElementById('question-list').innerHTML=activeList.map(q=>{
       const answer=progress.answers[q.id];
       return '<button class="question-row" data-open-question="'+q.id+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+esc(papers.get(q.paper).title)+' · '+types[q.type]+'</small></span><span class="row-end">'+(answer?.status==='correct'?'已答对':answer?.status==='incorrect'?'待重练':answer?'已查看':'未作答')+' ↗</span></button>';
-    }).join('')||'<div class="empty-state"><div class="empty-symbol" aria-hidden="true">'+(view==='wrong'?'✓':'☆')+'</div><h3>'+ (base.length?'没有符合筛选的题目':view==='wrong'?'还没有错题':'还没有收藏题目')+'</h3><p>'+(view==='wrong'?'作答后，答错的题会保存在这里。':'练题时点击题目右上角的星标，即可收藏。')+'</p><a class="button secondary" href="#papers">去选一套题</a></div>';
+    }).join('')||'<div class="empty-state"><div class="empty-symbol" aria-hidden="true">'+(view==='wrong'?'✓':'☆')+'</div><h3>'+ (base.length?'没有符合筛选的题目':view==='wrong'?'还没有错题':'还没有收藏题目')+'</h3><p>'+(view==='wrong'?'作答后，答错的题会保存在这里。':'练题时点击题目右上角的星标，即可收藏。')+'</p><a class="button secondary" href="#papers">去选题库</a></div>';
     document.querySelectorAll('[data-open-question]').forEach(button=>button.onclick=()=>{
       const id=button.dataset.openQuestion;
       startSession(activeList.map(q=>q.id), title, location.hash);
@@ -161,7 +132,6 @@ function renderCollection(view, topicId) {
     });
   }
   document.getElementById('type-filter').onchange=e=>{filter.type=e.target.value;update();};
-  document.getElementById('source-filter').onchange=e=>{filter.paper=e.target.value;update();};
   document.getElementById('question-search').oninput=e=>{filter.search=e.target.value;update();};
   document.getElementById('practice-filtered').onclick=()=>startSession(activeList.map(q=>q.id),title,location.hash);
   update();
@@ -203,7 +173,6 @@ function renderPractice(index) {
     (images.length?'<div class="source-images">'+images.map((img,i)=>'<img src="'+esc(img)+'" alt="'+esc(q.title)+'原题代码，第 '+(i+1)+' 部分" loading="lazy">').join('')+'</div>':'')+
     codeBox(q.code)+answerArea(q,answer)+
     (answer?explanationHTML(q,answer):'')+
-    '<div class="topic-tags">'+q.topics.map(t=>'<button class="topic-tag" data-topic="'+t+'">'+esc(topicName(t))+'</button>').join('')+'</div>'+
     '<p class="source-link">题目来源 · '+esc(paper.title)+' · '+esc(q.no)+(q.sourcePage?' · 第 '+esc(q.sourcePage)+' 页':'')+'</p></article>'+
     '<div class="practice-actions"><button class="button secondary" id="previous" '+(session.index===0?'disabled':'')+'>← 上一题</button>'+
     (answer?'<button class="text-btn" id="retry">重新作答</button>':'<span class="tiny-hint">'+(['choice','judgment'].includes(q.type)?'选择后即时解析':q.type==='design'?'对照参考实现自评':'提交后核对解析')+'</span>')+
@@ -219,7 +188,6 @@ function renderPractice(index) {
     submitAnswer(q,Number(el.dataset.choice));
   });
   root.querySelectorAll('[data-dot]').forEach(el=>el.onclick=()=>{location.hash='#practice/'+el.dataset.dot;});
-  root.querySelectorAll('[data-topic]').forEach(el=>el.onclick=()=>{filter={type:'all',paper:'all',search:''};location.hash='#topic/'+el.dataset.topic;});
   document.getElementById('previous').onclick=()=>{location.hash='#practice/'+(session.index-1);};
   document.getElementById('next').onclick=()=>{location.hash=session.index===session.ids.length-1?'#summary':'#practice/'+(session.index+1);};
   document.getElementById('session-summary').onclick=()=>{location.hash='#summary';};
@@ -274,11 +242,11 @@ function renderSummary() {
   const qs=session.ids.map(id=>questions.get(id)),stats=statistics(qs,progress.answers);
   const wrong=qs.filter(q=>progress.answers[q.id]?.status==='incorrect');
   const untouched=qs.filter(q=>!progress.answers[q.id]);
-  root.innerHTML=header('Practice progress',session.name,'可继续补完未答题，或集中重练本轮错题。')+
+  root.innerHTML=header(session.name,'可继续补完未答题，或集中重练本轮错题。')+
     '<section class="finish-panel"><h2>'+ (untouched.length?'本轮还有 '+untouched.length+' 道未作答':'本轮题目都已练过')+'</h2><div class="metrics"><div><strong>'+stats.done+'/'+qs.length+'</strong><span>已练题目</span></div><div><strong>'+stats.correct+'</strong><span>答对 / 自评掌握</span></div><div><strong>'+stats.incorrect+'</strong><span>待重练</span></div></div><div class="input-actions">'+
     (untouched.length?'<button class="button primary" id="continue-remaining">继续未答题 →</button>':'')+
     (wrong.length?'<button class="button secondary" id="retry-wrong">重练本轮错题</button>':'')+
-    '<a class="button secondary" href="#papers">返回全部试卷</a></div>'+
+    '<a class="button secondary" href="#papers">返回我的题库</a></div>'+
     (stats.reviewed?'<p class="tiny-hint">另有 '+stats.reviewed+' 道题仅查看了解析，未计为答对。</p>':'')+'</section>'+
     '<div class="question-list">'+qs.map((q,i)=>'<button class="question-row" data-result="'+i+'"><span class="row-number">'+esc(q.no)+'</span><span class="row-body"><strong>'+esc(q.title)+'</strong><small>'+types[q.type]+'</small></span><span class="row-end">'+({correct:'✓ 已掌握',incorrect:'↺ 待重练',reviewed:'已查看解析'}[progress.answers[q.id]?.status]||'未作答')+'</span></button>').join('')+'</div>';
   document.getElementById('continue-remaining')?.addEventListener('click',()=>{location.hash='#practice/'+session.ids.indexOf(untouched[0].id);});
@@ -292,15 +260,15 @@ function render() {
   const hash=location.hash.slice(1)||'papers';
   const [view,arg]=hash.split('/');
   copyBlocks=[];
-  if(view==='papers')renderPapers();
-  else if(view==='topics')renderTopics();
-  else if(['topic','wrong','saved'].includes(view))renderCollection(view,arg);
+  if(view==='papers')renderBanks();
+  else if(view==='words')showWords(root,wordLists,wordState,openImport,toast);
+  else if(['wrong','saved'].includes(view))renderCollection(view);
   else if(view==='practice')renderPractice(arg);
   else if(view==='summary')renderSummary();
   else {location.hash='#papers';return;}
-  const nav=view==='topic'?'topics':['practice','summary'].includes(view)?null:view;
+  const nav=['practice','summary'].includes(view)?'papers':view;
   refreshSidebar(nav);
-  const breadcrumbs={papers:'题库 / 整套练习',topics:'题库 / 专题练习',topic:'专题 / '+topicName(arg),wrong:'复习 / 错题本',saved:'复习 / 收藏夹',practice:'练习 / '+(progress.session?.name||''),summary:'练习 / 本轮进度'};
+  const breadcrumbs={papers:'我的题库',words:'我的词汇表',wrong:bank.title+' / 错题本',saved:bank.title+' / 收藏夹',practice:progress.session?.name,summary:'本轮进度'};
   document.getElementById('breadcrumb').textContent=breadcrumbs[view]||'Open Practice';
   document.querySelector('.shell').classList.remove('menu-open');
   document.getElementById('menu-btn').setAttribute('aria-expanded','false');
@@ -318,6 +286,7 @@ document.getElementById('menu-btn').onclick=()=>{
 };
 document.getElementById('data-options').onclick=()=>document.getElementById('progress-dialog').showModal();
 document.getElementById('export-progress').onclick=()=>{
+  if (window.OfflineFiles) { OfflineFiles.exportProgress(JSON.stringify({...progress,bankId})); return; }
   const blob=new Blob([JSON.stringify({...progress,bankId},null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download='OpenPractice-progress.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -339,9 +308,14 @@ document.getElementById('import-progress').onchange=async e=>{
   e.target.value='';
 };
 document.getElementById('reset-progress').onclick=()=>{
-  if(!window.confirm('清空此浏览器的全部作答和收藏？'))return;
+  if(!window.confirm('清空当前题库的全部作答和收藏？'))return;
   progress=freshProgress();persist();document.getElementById('progress-dialog').close();location.hash='#papers';render();toast('进度已清空');
 };
-window.addEventListener('hashchange',()=>{filter={type:'all',paper:'all',search:''};render();});
+window.addEventListener('hashchange',()=>{filter={type:'all',search:''};render();});
 render();
+return {select(item) {
+  if (item.kind==='quiz') { useBank(item); location.hash='#papers'; }
+  else { wordState.id=item.id; wordState.mode='cards'; try { localStorage.setItem('open-practice:last-words',item.id); } catch {} location.hash='#words'; }
+  render();
+}};
 }

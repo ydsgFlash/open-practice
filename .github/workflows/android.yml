@@ -2,7 +2,7 @@ name: Build Android offline app
 on:
   workflow_dispatch:
   push:
-    paths: ['android/**', 'docs/**', 'scripts/standalone.py', '.github/workflows/android.yml']
+    paths: ['android/**', 'docs/**', 'scripts/**', 'OpenPractice-Offline.html', '.github/workflows/android.yml']
 permissions:
   contents: read
 jobs:
@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check browser imports and study modes
+        run: |
+          python -m pip install 'playwright==1.56.0'
+          CHROME_PATH="$(command -v google-chrome)" python scripts/check-browser.py
       - run: node scripts/check.mjs && bash android/build.sh
       - name: Prepare installable preview
         run: |
