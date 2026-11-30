@@ -56,7 +56,11 @@ with sync_playwright() as p:
    for width in (320,390,768,1024,1440):
     page.set_viewport_size({'width':width,'height':844})
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
-    assert page.locator(answer).bounding_box()['y'] < page.locator(tools).bounding_box()['y'],width
+    page.wait_for_function("""([answer, tools]) => {
+     const a=document.querySelector(answer)?.getBoundingClientRect();
+     const b=document.querySelector(tools)?.getBoundingClientRect();
+     return a?.height > 0 && b?.height > 0 && a.bottom <= b.top;
+    }""", arg=[answer,tools])
    page.set_viewport_size({'width':390,'height':844})
   check_answer_layout('.options','#mark-unsure')
   page.locator('[data-choice="1"]').click()
