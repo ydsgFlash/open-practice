@@ -6,8 +6,8 @@ Open Practice 是一个离线学习工具。在网页或 Android 应用内导入
 
 | 想怎么用 | 下载 | 内置题库 |
 |---|---|---|
-| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 面向对象程序设计共 6 套、154 题，另附 7 道数据结构示例 |
-| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 7 道原创数据结构示例，覆盖全部七种题型 |
+| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 
+| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 
 
 下载 HTML 后用浏览器打开；Android 下载 APK 后安装。首页的 **＋ 导入文件** 可直接选择原始试题文档，也可以粘贴题目原文。两种版本都可在断网时首次打开、导入和学习。
 
