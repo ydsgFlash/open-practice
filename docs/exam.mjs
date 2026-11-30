@@ -108,10 +108,10 @@ export function createExamView({root, quizzes, escape, types, codeBox, explanati
       '<div id="exam-input">'+examInput(q,value)+'</div><div class="input-actions">'+
       '<button class="button secondary" id="exam-clear">清除本题答案</button>'+
       '<button class="button secondary" id="exam-mark"></button></div></article>'+
-      '<div class="practice-actions"><button class="button secondary" id="exam-prev" '+(attempt.index?'':'disabled')+'>上一题</button>'+
-      '<button class="button primary" id="exam-next" '+(attempt.index===questions.length-1?'disabled':'')+'>下一题</button></div></div>'+
+      '<div class="practice-actions"><button class="button secondary" id="exam-prev" '+(attempt.index?'':'disabled')+'>← 上一题</button>'+
+      '<button class="button secondary" id="exam-next" '+(attempt.index===questions.length-1?'disabled':'')+'>下一题 →</button></div></div>'+
       '<aside class="navigator"><h3>答题卡</h3><p id="exam-count" class="nav-progress"></p><div id="exam-dots"></div>'+
-      '<p class="tiny-hint">绿色为已答，黄点为标记。</p><a class="back-link" href="#papers">返回题库（继续计时）</a></aside></div>'+
+      '<div class="nav-legend"><span><i class="here"></i>当前题</span><span><i class="answered"></i>已答</span><span><i class="flag"></i>已标记</span></div><a class="back-link" href="#papers">返回题库（继续计时）</a></aside></div>'+
       '<dialog id="exam-confirm" aria-labelledby="exam-confirm-title"><h2 id="exam-confirm-title">确认交卷</h2>'+
       '<p id="exam-confirm-count"></p><div class="dialog-actions"><button id="exam-cancel-submit" class="button secondary">继续答题</button>'+
       '<button id="exam-final-submit" class="button primary">确认交卷</button></div></dialog></div>';

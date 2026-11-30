@@ -1,8 +1,7 @@
-export function showWords(root, lists, state, openImport, toast) {
+export function showWords(root, lists, state, toast) {
   const list=lists.find(item=>item.id===state.id) || lists[0];
   const el=id=>root.querySelector('#'+id);
-  root.innerHTML='<div class="section-toolbar"><h1>我的词汇表</h1><button class="button secondary" id="import-words">导入词汇表</button></div>';
-  el('import-words').onclick=openImport;
+  root.innerHTML='<div class="collection-heading"><h1>我的词汇表</h1><span>'+lists.length+' 张词表</span></div>';
   if (!list) {
     root.insertAdjacentHTML('beforeend','<div class="empty-state"><h2>从第一张词表开始</h2><p>导入一份含有单词和释义的文件，即可翻卡背词、看释义测拼写。</p></div>');
     return;
@@ -21,13 +20,13 @@ export function showWords(root, lists, state, openImport, toast) {
   el('deck').onchange=()=>{
     state.id=el('deck').value; state.mode='cards';
     try { localStorage.setItem('open-practice:last-words',state.id); } catch {}
-    showWords(root,lists,state,openImport,toast);
+    showWords(root,lists,state,toast);
   };
   const panel=el('word-panel');
   function refresh() {
     el('word-count').textContent=list.words.length+' 个词 · 已掌握 '+progress.known.length+' 个';
     for (const id of ['cards','test']) {
-      el(id).className='button '+(state.mode===id?'primary':'secondary');
+      el(id).className='button secondary';
       el(id).setAttribute('aria-pressed',String(state.mode===id));
     }
     if (state.mode==='test') test(); else card(false);
@@ -51,7 +50,7 @@ export function showWords(root, lists, state, openImport, toast) {
           progress.known=progress.known.filter(n=>n!==i);
           if (known) progress.known.push(i);
           progress.index=(i+1)%list.words.length; save(); refresh();
-        },known);
+        });
       }
     }
     action('上一词',()=>{progress.index=(i+list.words.length-1)%list.words.length;save();refresh();});

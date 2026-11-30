@@ -90,16 +90,17 @@ function header(title,subtitle) {
   return '<div class="intro-row"><div><h1>'+esc(title)+'</h1><p class="subtitle">'+esc(subtitle)+'</p></div></div>';
 }
 function renderBanks() {
-  root.innerHTML='<div class="section-toolbar"><h1>我的题库</h1><button class="button secondary" id="import-quiz">导入题库</button></div>'+
+  root.innerHTML='<div class="collection-heading"><h1>我的题库</h1><span>'+quizzes.length+' 套题库</span></div>'+
     '<div class="paper-grid">'+quizzes.map((item,i)=>{
-      const count=item.bank.questions.length;
+      const imported=item.id.startsWith('import:quiz:');
       const examLabel=exam.entry(item);
-      return '<article class="paper-card"><p class="small-note">'+count+' 道题</p><h2>'+esc(item.title)+'</h2>'+
-        '<div class="bank-actions"><button class="button primary" data-bank="'+i+'">刷题模式</button>'+
-        '<a class="button secondary" href="#exam-setup/'+encodeURIComponent(item.id)+'">'+examLabel+'</a>'+
-        (item.id.startsWith('import:quiz:')?'<button class="text-btn danger" data-remove-bank="'+i+'">删除题库</button>':'')+'</div></article>';
+      return '<article class="paper-card"><header class="bank-head"><span class="book-cover"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-book"/></svg></span><div>'+
+        '<h2>'+esc(item.title)+'</h2><p class="small-note">'+(imported?'本机导入':'内置题库')+' · '+item.bank.questions.length+' 道题</p></div>'+
+        (imported?'<button class="text-btn danger" data-remove-bank="'+i+'">删除题库</button>':'')+'</header>'+
+        '<div class="bank-actions"><button class="mode-link" data-bank="'+i+'"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-pen"/></svg><span><strong>刷题模式</strong><small>逐题查看解析</small></span><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></button>'+
+        '<a class="mode-link" href="#exam-setup/'+encodeURIComponent(item.id)+'"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg><span><strong>'+examLabel+'</strong><small>'+
+        (examLabel==='继续考试'?'回到本次计时作答':'限时作答，交卷看分')+'</small></span><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-right"/></svg></a></div></article>';
     }).join('')+'</div>';
-  document.getElementById('import-quiz').onclick=openImport;
   root.querySelectorAll('[data-bank]').forEach(button=>button.onclick=()=>{
     useBank(quizzes[Number(button.dataset.bank)]);
     const ids=bank.questions.map(q=>q.id), session=progress.session;
@@ -209,7 +210,7 @@ function renderPractice(index) {
   const q=currentQuestion(), paper=papers.get(q.paper), answer=progress.answers[q.id];
   const images=q.images||[];
   copyBlocks=[];
-  root.innerHTML='<div class="practice-head"><button class="back-link" id="back-to-list">← 返回选题</button><div class="practice-head-right">'+esc(session.name)+' · '+(session.index+1)+' / '+session.ids.length+'</div></div>'+
+  root.innerHTML='<div class="practice-head"><button class="back-link" id="back-to-list">← 返回选题</button><div class="practice-head-right"><strong>刷题模式</strong> · '+esc(session.name)+' · '+(session.index+1)+' / '+session.ids.length+'</div></div>'+
     '<div class="practice-layout"><div><article class="question-card"><div class="q-top"><div class="q-label"><span class="type-label">'+types[q.type]+'</span><span>'+esc(paper.year)+' · '+esc(q.no)+'</span></div><button class="bookmark '+(progress.saved.includes(q.id)?'on':'')+'" id="bookmark-question" aria-label="'+(progress.saved.includes(q.id)?'取消收藏':'收藏此题')+'" aria-pressed="'+progress.saved.includes(q.id)+'">'+(progress.saved.includes(q.id)?'★':'☆')+'</button></div>'+
     '<h2>'+esc(q.title)+'</h2><div class="q-stem">'+esc(q.stem)+'</div>'+
     (images.length?'<div class="source-images">'+images.map((img,i)=>'<img src="'+esc(img)+'" alt="'+esc(q.title)+'原题代码，第 '+(i+1)+' 部分" loading="lazy">').join('')+'</div>':'')+
@@ -218,12 +219,12 @@ function renderPractice(index) {
     '<p class="source-link">题目来源 · '+esc(paper.title)+' · '+esc(q.no)+(q.sourcePage?' · 第 '+esc(q.sourcePage)+' 页':'')+'</p></article>'+
     '<div class="practice-actions"><button class="button secondary" id="previous" '+(session.index===0?'disabled':'')+'>← 上一题</button>'+
     (answer?'<button class="text-btn" id="retry">重新作答</button>':'<span class="tiny-hint">'+(['choice','judgment'].includes(q.type)?'选择后即时解析':q.type==='design'?'对照参考实现自评':'提交后核对解析')+'</span>')+
-    '<button class="button primary" id="next">'+(session.index===session.ids.length-1?'查看本轮进度':'下一题 →')+'</button></div></div>'+navigatorHTML(session)+'</div>';
+    '<button class="button secondary" id="next">'+(session.index===session.ids.length-1?'查看本轮进度':'下一题 →')+'</button></div></div>'+navigatorHTML(session)+'</div>';
   document.getElementById('back-to-list').onclick=()=>{location.hash=session.back;};
   document.getElementById('bookmark-question').onclick=()=>{
     const at=progress.saved.indexOf(q.id);
     if(at<0)progress.saved.push(q.id);else progress.saved.splice(at,1);
-    persist();renderPractice(session.index);refreshSidebar(null);
+    persist();renderPractice(session.index);refreshSidebar('papers');
   };
   root.querySelectorAll('[data-choice]').forEach(el=>el.onclick=()=>{
     if(progress.answers[q.id])return;
@@ -234,7 +235,7 @@ function renderPractice(index) {
   document.getElementById('next').onclick=()=>{location.hash=session.index===session.ids.length-1?'#summary':'#practice/'+(session.index+1);};
   document.getElementById('session-summary').onclick=()=>{location.hash='#summary';};
   document.getElementById('retry')?.addEventListener('click',()=>{
-    delete progress.answers[q.id];persist();renderPractice(session.index);refreshSidebar(null);
+    delete progress.answers[q.id];persist();renderPractice(session.index);refreshSidebar('papers');
   });
   document.getElementById('submit-answer')?.addEventListener('click',()=>{
     const value=hasBlanks(q)?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input').value;
@@ -244,10 +245,10 @@ function renderPractice(index) {
   document.getElementById('reveal-answer')?.addEventListener('click',()=>{
     let input=hasBlanks(q)?[...root.querySelectorAll('[data-blank]')].map(el=>el.value):document.getElementById('answer-input')?.value||'';
     progress.answers[q.id]={status:'reviewed',input,revealed:true,at:Date.now()};
-    persist();renderPractice(session.index);refreshSidebar(null);
+    persist();renderPractice(session.index);refreshSidebar('papers');
   });
   root.querySelectorAll('[data-self]').forEach(el=>el.onclick=()=>{
-    progress.answers[q.id].status=el.dataset.self;persist();renderPractice(session.index);refreshSidebar(null);
+    progress.answers[q.id].status=el.dataset.self;persist();renderPractice(session.index);refreshSidebar('papers');
     toast(el.dataset.self==='correct'?'已标记为掌握':'已加入错题本');
   });
 }
@@ -256,7 +257,7 @@ function answerArea(q,answer) {
     return '<div class="options" role="group" aria-label="答案选项">'+q.options.map((value,i)=>{
       const selected=answer&&Number(answer.input)===i;
       const state=answer&&!q.ungraded&&i===q.answer?'correct':selected&&!q.ungraded?'incorrect':'';
-      return '<button class="option '+state+'" data-choice="'+i+'" aria-disabled="'+!!answer+'"><span class="option-letter">'+(q.type==='choice'?String.fromCharCode(65+i):i===0?'T':'F')+'</span><span class="option-body">'+esc(value)+'</span></button>';
+      return '<button class="option '+state+'" data-choice="'+i+'" aria-disabled="'+!!answer+'"><span class="option-letter">'+(q.type==='choice'?String.fromCharCode(65+i):i===0?'T':'F')+'</span><span class="option-body">'+esc(value)+'</span>'+(state||selected?'<small class="option-result">'+(state==='correct'?'✓ 正确答案':state==='incorrect'?'× 你的选择':'你的选择')+'</small>':'')+'</button>';
     }).join('')+'</div>';
   }
   const locked=!!answer;
@@ -272,12 +273,12 @@ function answerArea(q,answer) {
 function submitAnswer(q,input) {
   const result=grade(q,input);
   progress.answers[q.id]={status:result===true?'correct':result===false?'incorrect':'pending',input,revealed:false,at:Date.now()};
-  persist();renderPractice(progress.session.index);refreshSidebar(null);
+  persist();renderPractice(progress.session.index);refreshSidebar('papers');
   requestAnimationFrame(()=>root.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'}));
 }
 function navigatorHTML(session) {
   const qs=session.ids.map(id=>questions.get(id)),stats=statistics(qs,progress.answers);
-  return '<aside class="navigator"><h3>本轮答题卡</h3><p class="nav-progress">已练 '+stats.done+' / '+qs.length+' · 答对 '+stats.correct+'</p><div class="thin-bar"><i style="width:'+(stats.done/qs.length*100)+'%"></i></div><div class="nav-dots">'+qs.map((q,i)=>'<button class="nav-dot '+(progress.answers[q.id]?.status||'')+(i===session.index?' current':'')+'" data-dot="'+i+'" title="'+esc(q.no+' '+q.title)+'" aria-label="跳到第 '+(i+1)+' 题" '+(i===session.index?'aria-current="step"':'')+'>'+(i+1)+'</button>').join('')+'</div><div class="nav-legend"><span><i></i>答对</span><span><i class="bad"></i>待重练</span></div><button class="button secondary" id="session-summary">查看本轮进度</button></aside>';
+  return '<aside class="navigator"><h3>本轮答题卡</h3><p class="nav-progress">已练 '+stats.done+' / '+qs.length+' · 答对 '+stats.correct+'</p><div class="thin-bar"><i style="width:'+(stats.done/qs.length*100)+'%"></i></div><div class="nav-dots">'+qs.map((q,i)=>'<button class="nav-dot '+(progress.answers[q.id]?.status||'')+(i===session.index?' current':'')+'" data-dot="'+i+'" title="'+esc(q.no+' '+q.title)+'" aria-label="跳到第 '+(i+1)+' 题，'+({correct:'答对',incorrect:'待重练',reviewed:'已查看解析',pending:'待核对'}[progress.answers[q.id]?.status]||'未作答')+'" '+(i===session.index?'aria-current="step"':'')+'>'+(i+1)+'</button>').join('')+'</div><div class="nav-legend"><span><i class="here"></i>当前题</span><span><i class="yes"></i>答对</span><span><i class="bad"></i>待重练</span><span><i class="review"></i>待核对 / 已查看</span></div><button class="button secondary" id="session-summary">查看本轮进度</button></aside>';
 }
 function renderSummary() {
   const session=progress.session;
@@ -314,7 +315,7 @@ function render() {
     return;
   }
   if(view==='papers')renderBanks();
-  else if(view==='words')showWords(root,wordLists,wordState,openImport,toast);
+  else if(view==='words')showWords(root,wordLists,wordState,toast);
   else if(['wrong','saved'].includes(view))renderCollection(view);
   else if(view==='practice')renderPractice(arg);
   else if(view==='summary')renderSummary();

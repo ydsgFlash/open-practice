@@ -18,6 +18,19 @@ with sync_playwright() as p:
   page.goto(url);expect(page.locator('h1')).to_have_text('我的题库')
   assert page.locator('a[href^="#topic"]').count()==0
   assert page.locator('[data-bank]').count() >= 1
+  def check_peers(selector):
+   styles=page.locator(selector).evaluate_all("""els => els.map(el => {
+     const style=getComputedStyle(el);
+     return [style.backgroundColor, style.color, style.borderColor, style.fontSize,
+             Math.round(el.getBoundingClientRect().width), el.getBoundingClientRect().height];
+   })""")
+   assert len(styles)==2 and styles[0][:4]==styles[1][:4],styles
+   assert abs(styles[0][4]-styles[1][4])<=1 and styles[0][5]==styles[1][5],styles
+  for width in (320,390,1024,1440):
+   page.set_viewport_size({'width':width,'height':844})
+   check_peers('.paper-card:first-child .mode-link')
+   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+  page.set_viewport_size({'width':390,'height':844})
   menu=page.locator('#menu-btn')
   menu.click()
   expect(menu).to_have_attribute('aria-expanded','true')
@@ -44,6 +57,7 @@ with sync_playwright() as p:
   page.goto(url+'#papers')
   page.locator('.paper-card').filter(has_text='数据结构入门').get_by_role('button',name='刷题模式').click()
   page.locator('[data-dot="5"]').click()
+  check_peers('#previous, #next')
   page.locator('#blank-0').fill('FIFO')
   page.locator('#blank-1').fill('后入先出')
   page.locator('#submit-answer').click()
