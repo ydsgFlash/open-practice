@@ -147,13 +147,14 @@ function explanationHTML(q,answer) {
   let correct = '';
   if (['choice','judgment'].includes(q.type)) {
     const prefix=q.type==='choice'?String.fromCharCode(65+q.answer)+' · ':'';
-    correct=prefix+q.options[q.answer];
+    if (!q.ungraded) correct=prefix+q.options[q.answer];
   } else if (hasBlanks(q)) {
-    correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+blankAnswers(value).join(' 或 ')).join('\n');
+    correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+(value==null?'未识别到答案':blankAnswers(value).join(' 或 '))).join('\n');
   } else if (q.type==='output' || q.type==='subjective') correct=q.answer;
   let html='<section class="feedback" aria-label="作答结果与解析"><div class="feedback-status '+className+'" role="status">'+(answer.status==='correct'?'✓ ':answer.status==='incorrect'?'↺ ':'↳ ')+status+'</div>';
+  if (q.answerNote) correct=q.answerNote;
   if(correct) html+='<div class="answer-box"><small>参考答案</small><pre>'+esc(correct)+'</pre></div>';
-  if (q.type==='fill' && !answer.revealed && Array.isArray(answer.input)) {
+  if (q.type==='fill' && !q.ungraded && !answer.revealed && Array.isArray(answer.input)) {
     const results=q.answer.map((blank,i)=>gradeBlank(blank,answer.input[i]));
     html+='<p class="tiny-hint">'+results.map((result,i)=>
       '第 '+(i+1)+' 空：'+(result===true?'符合答案':result===false?'数值不符':'待核对')).join(' · ')+'</p>';
@@ -166,7 +167,7 @@ function explanationHTML(q,answer) {
   if(q.issue) html+='<div class="notice">'+esc(q.issue)+'</div>';
   html+='<div class="explanation">'+q.explanation.map(part=>'<h3>'+esc(part.title)+'</h3><p>'+esc(part.text)+'</p>'+(part.code?codeBox(part.code,'解析中的代码'):'')).join('')+'</div>';
   if(q.reference) html+=codeBox(q.reference,'参考实现');
-  if (q.type==='design' || q.type==='subjective' || q.type==='fill') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
+  if (q.ungraded || q.type==='design' || q.type==='subjective' || q.type==='fill') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
   html+='</section>';
   return html;
 }
@@ -224,7 +225,7 @@ function answerArea(q,answer) {
   if(['choice','judgment'].includes(q.type)) {
     return '<div class="options" role="group" aria-label="答案选项">'+q.options.map((value,i)=>{
       const selected=answer&&Number(answer.input)===i;
-      const state=answer&&i===q.answer?'correct':selected?'incorrect':'';
+      const state=answer&&!q.ungraded&&i===q.answer?'correct':selected&&!q.ungraded?'incorrect':'';
       return '<button class="option '+state+'" data-choice="'+i+'" aria-disabled="'+!!answer+'"><span class="option-letter">'+(q.type==='choice'?String.fromCharCode(65+i):i===0?'T':'F')+'</span><span class="option-body">'+esc(value)+'</span></button>';
     }).join('')+'</div>';
   }

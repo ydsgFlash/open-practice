@@ -40,16 +40,17 @@ export function validateBank(bank) {
     require(q.explanation.every(p=>p.code == null || typeof p.code === 'string'), '解析代码需要使用字符串');
     require(q.images == null || Array.isArray(q.images) && q.images.every(s=>typeof s==='string'), '图片列表格式无效');
     require(q.accepted == null || Array.isArray(q.accepted) && q.accepted.every(s=>typeof s==='string'), '等价答案需要使用字符串数组');
+    const ungraded=q.ungraded === true;
     if (q.type === 'choice' || q.type === 'judgment') {
-      require(Array.isArray(q.options) && q.options.length >= 2 && q.options.every(v => typeof v === 'string') && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length, '选项或答案无效');
+      require(Array.isArray(q.options) && q.options.length >= 2 && q.options.every(v => typeof v === 'string') && (ungraded || Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length), '选项或答案无效');
       if (q.type === 'judgment') require(q.options.length === 2, '判断题需要两个选项');
     } else if (q.type === 'output') require(typeof q.answer === 'string', '需要输出答案');
     else if (q.type === 'blanks') require(Array.isArray(q.answer) && q.answer.length && q.answer.every((a,i) => typeof q.code === 'string' && q.code.includes('[['+(i+1)+']]') && (typeof a === 'string' || Array.isArray(a) && a.length && a.every(s=>typeof s==='string'))), '空号与答案不匹配');
     else if (q.type === 'fill') {
-      require(Array.isArray(q.answer) && q.answer.length > 0 && q.answer.every(validBlank),
+      require(Array.isArray(q.answer) && q.answer.length > 0 && q.answer.every(blank=>validBlank(blank) || ungraded && blank===null),
         '普通填空需要按空号提供答案或等价答案');
     } else if (q.type === 'subjective') {
-      require(nonemptyText(q.answer), '主观题需要参考答案');
+      require(ungraded || nonemptyText(q.answer), '主观题需要参考答案');
       require(q.rubric == null || validRubric(q.rubric), '采分点需要 point 和非空的 alternatives 短语组');
     } else if (q.type === 'design') require(typeof q.reference === 'string' && q.reference.trim(), '需要参考实现');
     else require(false, '未知题型');

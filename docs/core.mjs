@@ -51,6 +51,7 @@ export function gradeBlank(blank, input) {
   return null;
 }
 export function grade(question, input) {
+  if (question.ungraded) return null;
   if (question.type === 'choice' || question.type === 'judgment') {
     return Number.isInteger(input) && input === question.answer;
   }

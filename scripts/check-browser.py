@@ -1,6 +1,8 @@
 from playwright.sync_api import sync_playwright,expect
 from pathlib import Path
 import json
+import io
+import zipfile
 import os
 from functools import partial
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -58,6 +60,38 @@ with sync_playwright() as p:
   upload('vocab.tsv','meaning\tword\n测试\ttest','1 个词')
   upload('新词.txt','take notes - 记笔记\napple 苹果','2 个词')
   upload('words.json','{"title":"我的词","words":[{"word":"word","meaning":"单词"}]}','1 个词')
+  page.locator('#open-import').click()
+  page.locator('#paste-panel summary').click()
+  page.locator('#question-text').fill('1. 先入先出的结构？\nA. 队列\nB. 栈\n答案：A\n2. 请解释。')
+  page.locator('#recognize-text').click()
+  expect(page.locator('#import-status')).to_contain_text('2 道题')
+  expect(page.locator('#recognized-list')).to_contain_text('待核对')
+  page.locator('#import-title-input').fill('粘贴题目')
+  page.locator('#save-recognized').click()
+  expect(page.locator('#import-status')).to_contain_text('已导入：粘贴题目')
+  page.locator('[data-close]').click()
+  page.locator('.paper-card').filter(has_text='粘贴题目').get_by_role('button').click()
+  page.locator('[data-choice="0"]').click()
+  expect(page.locator('.feedback-status')).to_contain_text('回答正确')
+  page.locator('#next').click()
+  page.locator('#answer-input').fill('我的答案')
+  page.locator('#submit-answer').click()
+  expect(page.locator('.feedback-status')).to_contain_text('待核对')
+
+  word=io.BytesIO()
+  with zipfile.ZipFile(word,'w',zipfile.ZIP_DEFLATED) as z:
+   paragraphs=''.join('<w:p><w:r><w:t>'+line+'</w:t></w:r></w:p>' for line in
+     ['1. 地球是平的。','答案：错误','解析：从太空看地球大致为球体。'])
+   z.writestr('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'+paragraphs+'</w:body></w:document>')
+  page.locator('#open-import').click()
+  page.locator('#material-file').set_input_files({'name':'试卷.docx','mimeType':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','buffer':word.getvalue()})
+  expect(page.locator('#recognized-list')).to_contain_text('判断')
+  expect(page.locator('#recognized-list')).to_contain_text('错误')
+  page.locator('#save-recognized').click()
+  expect(page.locator('#import-status')).to_contain_text('已导入：试卷')
+  page.locator('[data-close]').click()
+  page.reload()
+  expect(page.locator('.paper-card').filter(has_text='试卷')).to_be_visible()
   assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
   assert not errors,errors
   print(url, 'passed')

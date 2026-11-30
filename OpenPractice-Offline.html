@@ -14,6 +14,16 @@
 .bank-picker{display:flex;align-items:center;gap:.5rem;font-size:.875rem}.bank-picker select{max-width:45vw;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:.4rem;padding:.4rem;font:inherit}
 
 #main h1{letter-spacing:-.035em}.section-toolbar h1{margin:0}.paper-card h2{font-size:1.25rem;margin:0 0 1.5rem}.paper-card [data-bank]{margin-top:auto;align-self:flex-start}.file-field,.word-tools label{display:grid;gap:.5rem;font-weight:600}.file-field input{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:8px}.word-tools{display:flex;align-items:end;gap:1rem;flex-wrap:wrap}.word-tools select,.spell-input{font:inherit;border:1px solid var(--line);border-radius:7px;padding:.65rem;color:var(--ink);background:white;max-width:100%}.word-tools select{min-width:12rem}.word-tools span{color:var(--muted)}.word-tabs{margin:1.3rem 0}.word-card{max-width:44rem;overflow-wrap:anywhere}.word-card h2{font-size:clamp(1.7rem,5vw,2.8rem);margin:.65rem 0 1.25rem}.word-card #definition{white-space:pre-line;line-height:1.65;margin:1rem 0}.word-card form:not([hidden]){display:grid;gap:.8rem;justify-items:start}.word-card .spell-input{width:100%}.paper-card h2,.word-tools label{overflow-wrap:anywhere;min-width:0}.word-tools select{max-width:min(75vw,32rem)}[hidden]{display:none!important}
+
+#import-dialog{max-height:85vh;overflow:auto}
+#paste-panel{margin-top:1rem}
+#paste-panel summary{cursor:pointer;font-weight:600;margin-bottom:.75rem}
+#question-text,#import-title-input{font:inherit;width:100%;border:1px solid var(--line);border-radius:8px;padding:.7rem;resize:vertical}
+#recognize-text{margin-top:.65rem}
+#import-preview{border-top:1px solid var(--line);padding:1rem 0}
+#recognized-list{padding-left:1.5rem;max-height:14rem;overflow:auto;margin:1rem 0}
+#recognized-list li{padding:.65rem .5rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#recognized-list p{margin:.45rem 0 0;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -37,7 +47,26 @@
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <dialog id="import-dialog" aria-labelledby="import-title"><h2 id="import-title">导入学习资料</h2><p>题库选 JSON；词汇表选 CSV、TSV、TXT 或 JSON。表格每行一个词，前两列为单词、释义，第三列可放例句。</p><label class="file-field">选择本机文件<input id="material-file" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain,text/tab-separated-values"></label><p id="import-status" role="status" aria-live="polite"></p><button type="button" class="button secondary" data-close>关闭</button></dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <h2 id="import-title">导入学习资料</h2>
+    <p>直接选 Word（.docx）、TXT 或 Markdown，应用会尝试把原始题目转成题库。也可以导入题库 JSON 或词表。</p>
+    <label class="file-field">选择本机文件<input id="material-file" type="file" accept=".docx,.txt,.md,.json,.csv,.tsv,application/json,text/csv,text/plain,text/tab-separated-values,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+    <details id="paste-panel">
+      <summary>粘贴题目原文</summary>
+      <label class="file-field">题目原文<textarea id="question-text" rows="6" placeholder="1. 队列的特点是什么？&#10;A. 先进先出&#10;B. 后进先出&#10;答案：A"></textarea></label>
+      <button type="button" class="button secondary" id="recognize-text">识别题目</button>
+    </details>
+    <p id="import-status" role="status" aria-live="polite"></p>
+    <section id="import-preview" hidden>
+      <label class="file-field">题库名称<input id="import-title-input" type="text" maxlength="120"></label>
+      <ol id="recognized-list"></ol>
+      <div class="input-actions">
+        <button type="button" class="button primary" id="save-recognized">保存题库</button>
+        <button type="button" class="button secondary" id="edit-original">编辑识别原文</button>
+      </div>
+    </section>
+    <button type="button" class="button secondary" data-close>关闭</button>
+  </dialog>
   <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button primary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
   
   
@@ -95,6 +124,7 @@ function gradeBlank(blank, input) {
   return null;
 }
 function grade(question, input) {
+  if (question.ungraded) return null;
   if (question.type === 'choice' || question.type === 'judgment') {
     return Number.isInteger(input) && input === question.answer;
   }
@@ -208,16 +238,17 @@ function validateBank(bank) {
     require(q.explanation.every(p=>p.code == null || typeof p.code === 'string'), '解析代码需要使用字符串');
     require(q.images == null || Array.isArray(q.images) && q.images.every(s=>typeof s==='string'), '图片列表格式无效');
     require(q.accepted == null || Array.isArray(q.accepted) && q.accepted.every(s=>typeof s==='string'), '等价答案需要使用字符串数组');
+    const ungraded=q.ungraded === true;
     if (q.type === 'choice' || q.type === 'judgment') {
-      require(Array.isArray(q.options) && q.options.length >= 2 && q.options.every(v => typeof v === 'string') && Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length, '选项或答案无效');
+      require(Array.isArray(q.options) && q.options.length >= 2 && q.options.every(v => typeof v === 'string') && (ungraded || Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length), '选项或答案无效');
       if (q.type === 'judgment') require(q.options.length === 2, '判断题需要两个选项');
     } else if (q.type === 'output') require(typeof q.answer === 'string', '需要输出答案');
     else if (q.type === 'blanks') require(Array.isArray(q.answer) && q.answer.length && q.answer.every((a,i) => typeof q.code === 'string' && q.code.includes('[['+(i+1)+']]') && (typeof a === 'string' || Array.isArray(a) && a.length && a.every(s=>typeof s==='string'))), '空号与答案不匹配');
     else if (q.type === 'fill') {
-      require(Array.isArray(q.answer) && q.answer.length > 0 && q.answer.every(validBlank),
+      require(Array.isArray(q.answer) && q.answer.length > 0 && q.answer.every(blank=>validBlank(blank) || ungraded && blank===null),
         '普通填空需要按空号提供答案或等价答案');
     } else if (q.type === 'subjective') {
-      require(nonemptyText(q.answer), '主观题需要参考答案');
+      require(ungraded || nonemptyText(q.answer), '主观题需要参考答案');
       require(q.rubric == null || validRubric(q.rubric), '采分点需要 point 和非空的 alternatives 短语组');
     } else if (q.type === 'design') require(typeof q.reference === 'string' && q.reference.trim(), '需要参考实现');
     else require(false, '未知题型');
@@ -345,6 +376,259 @@ function saveMaterial(db,item) {
     tx.oncomplete=()=>resolve(repeated);
     tx.onabort=()=>reject(Error(conflict?'已有同名资料且内容不同，请修改题库标题或词表名称后再导入':'保存失败，请检查设备可用空间'));
   });
+}
+
+const XML_LIMIT=16*1024*1024;
+const wordNS='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+function wordDirectory(bytes) {
+  const data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let end=bytes.length-22;
+  const limit=Math.max(0,end-65535);
+  while (end>=limit && (data.getUint32(end,true)!==0x06054b50 ||
+      end+22+data.getUint16(end+20,true)!==bytes.length)) end--;
+  if (end<limit) throw Error('无法打开 Word 文档，请确认文件为 .docx');
+  const count=data.getUint16(end+10,true);
+  const entries=new Map();
+  let at=data.getUint32(end+16,true);
+  for (let i=0;i<count;i++) {
+    if (at+46>end || data.getUint32(at,true)!==0x02014b50) throw Error('Word 文件目录损坏');
+    const length=data.getUint16(at+28,true);
+    const name=new TextDecoder().decode(bytes.subarray(at+46,at+46+length));
+    entries.set(name,{method:data.getUint16(at+10,true),length:data.getUint32(at+20,true),
+      size:data.getUint32(at+24,true),at:data.getUint32(at+42,true)});
+    at+=46+length+data.getUint16(at+30,true)+data.getUint16(at+32,true);
+  }
+  return {data,entries};
+}
+
+async function wordXML(bytes, directory, name) {
+  const {data,entries}=directory, entry=entries.get(name);
+  if (!entry) return null;
+  const {method,length,size,at}=entry;
+  if (size>XML_LIMIT || at+30>bytes.length || data.getUint32(at,true)!==0x04034b50) {
+    throw Error('Word 文档内容过大或已损坏');
+  }
+  const offset=at+30+data.getUint16(at+26,true)+data.getUint16(at+28,true);
+  if (offset+length>bytes.length) throw Error('Word 文档数据不完整');
+  let content=bytes.subarray(offset,offset+length);
+  if (method===8) {
+    let decoder;
+    try { decoder=new DecompressionStream('deflate-raw'); }
+    catch { throw Error('此设备的浏览器内核暂不支持直接读取 Word，可更新浏览器或粘贴文档文字'); }
+    const reader=new Blob([content]).stream().pipeThrough(decoder).getReader();
+    const inflated=new Uint8Array(size);
+    let pos=0;
+    for (;;) {
+      const {value,done}=await reader.read();
+      if (done) break;
+      if (pos+value.length>size) { await reader.cancel(); throw Error('Word 文档解压大小异常'); }
+      inflated.set(value,pos); pos+=value.length;
+    }
+    if (pos!==size) throw Error('Word 文档数据不完整');
+    content=inflated;
+  } else if (method!==0 || content.length!==size) throw Error('Word 文档的压缩格式无法读取');
+  const xml=new DOMParser().parseFromString(new TextDecoder().decode(content),'application/xml');
+  if (xml.querySelector('parsererror')) throw Error('Word 文档内容无法读取');
+  return xml;
+}
+
+const wordElements=(root,name)=>Array.from(root.getElementsByTagNameNS(wordNS,name));
+const wordValue=(root,name)=>wordElements(root,name)[0]?.getAttributeNS(wordNS,'val');
+
+async function readDocx(file) {
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const directory=wordDirectory(bytes);
+  const document=await wordXML(bytes,directory,'word/document.xml');
+  if (!document) throw Error('未找到 Word 文档正文');
+  const numbering=await wordXML(bytes,directory,'word/numbering.xml');
+  const abstracts=new Map(), lists=new Map(), counters=new Map();
+  if (numbering) {
+    for (const node of wordElements(numbering,'abstractNum')) {
+      const levels=new Map(wordElements(node,'lvl').map(level=>[level.getAttributeNS(wordNS,'ilvl'),level]));
+      abstracts.set(node.getAttributeNS(wordNS,'abstractNumId'),levels);
+    }
+    for (const list of wordElements(numbering,'num')) {
+      lists.set(list.getAttributeNS(wordNS,'numId'),{
+        levels:abstracts.get(wordValue(list,'abstractNumId')),
+        overrides:wordElements(list,'lvlOverride')
+      });
+    }
+  }
+  return wordElements(document,'p').map(paragraph=>{
+    let text='';
+    for (const child of paragraph.getElementsByTagNameNS(wordNS,'*')) {
+      if (child.localName==='t') text+=child.textContent;
+      else if (child.localName==='tab') text+='\t';
+      else if (child.localName==='br' || child.localName==='cr') text+='\n';
+    }
+    const num=wordElements(paragraph,'numPr')[0];
+    if (!num || !text.trim()) return text;
+    const id=wordValue(num,'numId'), depth=wordValue(num,'ilvl') || '0', list=lists.get(id);
+    const level=list?.levels?.get(depth);
+    if (!level) return text;
+    const style=wordValue(level,'numFmt');
+    if (!['decimal','upperLetter'].includes(style)) return text;
+    const override=list.overrides.find(node=>node.getAttributeNS(wordNS,'ilvl')===depth);
+    const first=Number((override && wordValue(override,'startOverride')) || wordValue(level,'start') || 1);
+    const counter=id+':'+depth, next=(counters.get(counter) ?? first-1)+1;
+    counters.set(counter,next);
+    for (const key of counters.keys()) {
+      if (key.startsWith(id+':') && Number(key.split(':')[1])>Number(depth)) counters.delete(key);
+    }
+    if (style==='upperLetter' && (next<1 || next>26)) return text;
+    return (style==='decimal'?next:String.fromCharCode(64+next))+'. '+text;
+  }).join('\n');
+}
+
+const questionStart=/^(?:第\s*(\d+)\s*题[：:\s]*|[(（](\d+)[)）]\s*|(\d+)\s*[.．、:：)）](?!\d)\s*)(\S.*)$/;
+const sectionStart=/^(?:[一二三四五六七八九十\d]+[、.．]\s*)?(单项选择|单选|多项选择|多选|选择|判断|是非|填空|简答|主观|问答|论述|计算|综合)(?:题)?(?:[（(：:\s]|$)/;
+const inlineKey=/^(?:参考答案(?:与解析|及解析)?|答案(?:与解析|及解析)?)[：:]\s*(?=\d)(.*)$/;
+const answerSection=/^(?:[一二三四五六七八九十]+[、.．]\s*)?(?:参考答案(?:与解析|及解析)?|答案(?:与解析|及解析)?|参考解答|答题卡)[：:]?$/;
+const labelPattern=/(?:[【\[](?:参考)?(答案|解析|解答|详解)[】\]]|(?:^|\s)(?:参考)?(答案|解析|解答|详解)\s*[:：])\s*/g;
+const optionPattern=/(?:^|\s)([A-HＡ-Ｈ])[.．、:：)）]\s*/g;
+const blankPattern=/_{2,}|＿{2,}|（[ \t　]+）|\([ \t　]+\)/g;
+const blankNumber=/\[\[\d+\]\]/g;
+
+function sectionType(label) {
+  if (/^多/.test(label)) return 'multiple';
+  if (/选/.test(label)) return 'choice';
+  if (/判断|是非/.test(label)) return 'judgment';
+  if (/填空/.test(label)) return 'fill';
+  return 'subjective';
+}
+function labels(text) {
+  const tags=[...text.matchAll(labelPattern)];
+  const fields={body:text.slice(0,tags[0]?.index ?? text.length).trim()};
+  for (const [i,tag] of tags.entries()) {
+    const key=/答案|解答/.test(tag[1] || tag[2])?'answer':'explanation';
+    fields[key]=text.slice(tag.index+tag[0].length,tags[i+1]?.index ?? text.length).trim();
+  }
+  return fields;
+}
+function takeOptions(text) {
+  const tags=[...text.matchAll(optionPattern)];
+  if (!tags.length || tags[0][1].normalize('NFKC')!=='A') return {stem:text,options:[],irregular:false};
+  const options=tags.map((tag,i)=>text.slice(tag.index+tag[0].length,tags[i+1]?.index ?? text.length).trim());
+  const irregular=tags.some((tag,i)=>tag[1].normalize('NFKC')!==String.fromCharCode(65+i)) || options.some(o=>!o);
+  return {stem:text.slice(0,tags[0].index).trim(),options,irregular};
+}
+function choiceIndex(answer,options) {
+  const token=answer.trim().normalize('NFKC').toUpperCase();
+  const letter=/^([A-H])(?:项|[.。])?$/.exec(token);
+  if (letter) {
+    const index=letter[1].charCodeAt(0)-65;
+    return index<options.length?index:null;
+  }
+  const index=options.indexOf(answer.trim());
+  return index<0?null:index;
+}
+function convert(record, index) {
+  const fields=labels(record.lines.join('\n'));
+  const official=record.key || {};
+  let answer=fields.answer || official.answer || '';
+  const explanation=fields.explanation || official.explanation;
+  let {stem,options,irregular}=takeOptions(fields.body);
+  const inline=stem.match(/[（(]\s*([A-HＡ-Ｈ]|[√✓×✗])\s*[）)]\s*$/);
+  if (inline && (options.length || record.type==='judgment' || /[√✓×✗]/.test(inline[1]))) {
+    if (!answer) answer=inline[1];
+    stem=stem.slice(0,inline.index).trim()+'（　）';
+  }
+  let type=record.type, recognized=null;
+  if (type==='multiple' || irregular) {
+    stem=fields.body;
+    type='subjective';
+    recognized=answer;
+    irregular=true;
+  } else if (options.length>=2 || type==='choice') {
+    type='choice';
+    recognized=choiceIndex(answer,options);
+    if (options.length<2) { type='subjective'; stem=fields.body; irregular=true; recognized=answer; }
+  } else if (type==='judgment' || /^(?:对|错|正确|错误|[√✓×✗TF])$/i.test(answer)) {
+    type='judgment';
+    options=['正确','错误'];
+    const value=answer.toUpperCase().replace(/[。.!！]$/,'').trim();
+    if (/^(?:对|正确|是|[√✓T]|TRUE)$/.test(value)) recognized=0;
+    if (/^(?:错|错误|否|[×✗F]|FALSE)$/.test(value)) recognized=1;
+  } else if (type==='fill' || stem.search(blankPattern)>=0 || stem.search(blankNumber)>=0) {
+    type='fill';
+    let count=0;
+    stem=stem.replace(/\[\[\d+\]\]|_{2,}|＿{2,}|（[ \t　]+）|\([ \t　]+\)/g,()=>'[['+(++count)+']]');
+    const values=answer ? (count>1?answer.split(/[；;、]|\n/).map(s=>s.trim()):[answer]) : [];
+    if (!count && !values.length) count=1;
+    const blanks=count || values.length;
+    if (values.length===blanks && values.every(Boolean)) recognized=values;
+    else recognized=Array.from({length:blanks},()=>null);
+  } else {
+    type='subjective';
+    recognized=answer;
+  }
+  const ungraded=irregular || recognized===null || recognized==='' || (type==='fill' && recognized.includes(null));
+  const reference=type==='subjective' && answer?answer:'';
+  const warning=irregular?'题目选项需要核对，将按主观题练习。':
+    ungraded?'未识别到可判分的答案，可查看原文后自评。':'';
+  return {
+    id:'q'+(index+1), no:record.no, type, title:'第 '+record.no+' 题', stem:stem || fields.body,
+    ...(type==='choice'||type==='judgment'?{options}:{}),
+    answer:recognized,
+    ...(ungraded?{ungraded:true,issue:warning,...(answer&&!reference?{answerNote:answer}:{})}:{}),
+    explanation:[{title:explanation?'原文解析':'导入说明',
+      text:explanation || (reference?'参考答案来自导入资料。':ungraded?'导入资料中的答案需要核对。':'原文未提供解析。')}]
+  };
+}
+
+function recognizeQuestions(raw) {
+  const records=[], keyRows=[];
+  let type=null, current=null, inKey=false, unassigned=0;
+  for (const row of raw.replace(/^\uFEFF/,'').split(/\r\n?|\n/)) {
+    const line=row.trim();
+    if (!line) { if (current) current.lines.push(''); continue; }
+    const attachedKey=inlineKey.exec(line);
+    if (answerSection.test(line) || attachedKey) {
+      inKey=true;
+      current=null;
+      if (attachedKey) keyRows.push(attachedKey[1]);
+      continue;
+    }
+    const section=sectionStart.exec(line);
+    if (section && !questionStart.test(line)) {
+      type=sectionType(section[1]); current=null;
+      if (inKey) keyRows.push({section:true});
+      continue;
+    }
+    if (inKey) { keyRows.push(line); continue; }
+    const start=questionStart.exec(line);
+    if (start) {
+      current={no:start[1] || start[2] || start[3],type,lines:[start[4]]};
+      records.push(current);
+    } else if (current) current.lines.push(row);
+    else if (records.length) unassigned++;
+  }
+  if (!records.length) return null;
+  if (records.length>1500) throw Error('一次最多识别 1500 道题，请拆分资料后导入');
+  const answerGroups=new Map();
+  let active=null;
+  for (const line of keyRows) {
+    if (typeof line!=='string') { active=null; continue; }
+    const groups=[...line.matchAll(/(?:^|\s)(\d+)\s*[.．、:：)）](?!\d)\s*/g)];
+    for (const [i,match] of groups.entries()) {
+      const group={lines:[line.slice(match.index+match[0].length,groups[i+1]?.index ?? line.length)]};
+      const entries=answerGroups.get(match[1]) || [];
+      entries.push(group);
+      answerGroups.set(match[1],entries);
+      active=group;
+    }
+    if (!groups.length && active) active.lines.push(line);
+  }
+  const occurrences=new Map();
+  for (const q of records) occurrences.set(q.no,(occurrences.get(q.no) || 0)+1);
+  for (const q of records) {
+    const entries=answerGroups.get(q.no);
+    if (occurrences.get(q.no)!==1 || entries?.length!==1) continue;
+    const fields=labels(entries[0].lines.join('\n'));
+    q.key={answer:fields.answer || fields.body,explanation:fields.explanation};
+  }
+  return {questions:records.map(convert),unassigned};
 }
 
 function showWords(root, lists, state, openImport, toast) {
@@ -594,13 +878,14 @@ function explanationHTML(q,answer) {
   let correct = '';
   if (['choice','judgment'].includes(q.type)) {
     const prefix=q.type==='choice'?String.fromCharCode(65+q.answer)+' · ':'';
-    correct=prefix+q.options[q.answer];
+    if (!q.ungraded) correct=prefix+q.options[q.answer];
   } else if (hasBlanks(q)) {
-    correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+blankAnswers(value).join(' 或 ')).join('\n');
+    correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+(value==null?'未识别到答案':blankAnswers(value).join(' 或 '))).join('\n');
   } else if (q.type==='output' || q.type==='subjective') correct=q.answer;
   let html='<section class="feedback" aria-label="作答结果与解析"><div class="feedback-status '+className+'" role="status">'+(answer.status==='correct'?'✓ ':answer.status==='incorrect'?'↺ ':'↳ ')+status+'</div>';
+  if (q.answerNote) correct=q.answerNote;
   if(correct) html+='<div class="answer-box"><small>参考答案</small><pre>'+esc(correct)+'</pre></div>';
-  if (q.type==='fill' && !answer.revealed && Array.isArray(answer.input)) {
+  if (q.type==='fill' && !q.ungraded && !answer.revealed && Array.isArray(answer.input)) {
     const results=q.answer.map((blank,i)=>gradeBlank(blank,answer.input[i]));
     html+='<p class="tiny-hint">'+results.map((result,i)=>
       '第 '+(i+1)+' 空：'+(result===true?'符合答案':result===false?'数值不符':'待核对')).join(' · ')+'</p>';
@@ -613,7 +898,7 @@ function explanationHTML(q,answer) {
   if(q.issue) html+='<div class="notice">'+esc(q.issue)+'</div>';
   html+='<div class="explanation">'+q.explanation.map(part=>'<h3>'+esc(part.title)+'</h3><p>'+esc(part.text)+'</p>'+(part.code?codeBox(part.code,'解析中的代码'):'')).join('')+'</div>';
   if(q.reference) html+=codeBox(q.reference,'参考实现');
-  if (q.type==='design' || q.type==='subjective' || q.type==='fill') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
+  if (q.ungraded || q.type==='design' || q.type==='subjective' || q.type==='fill') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
   html+='</section>';
   return html;
 }
@@ -671,7 +956,7 @@ function answerArea(q,answer) {
   if(['choice','judgment'].includes(q.type)) {
     return '<div class="options" role="group" aria-label="答案选项">'+q.options.map((value,i)=>{
       const selected=answer&&Number(answer.input)===i;
-      const state=answer&&i===q.answer?'correct':selected?'incorrect':'';
+      const state=answer&&!q.ungraded&&i===q.answer?'correct':selected&&!q.ungraded?'incorrect':'';
       return '<button class="option '+state+'" data-choice="'+i+'" aria-disabled="'+!!answer+'"><span class="option-letter">'+(q.type==='choice'?String.fromCharCode(65+i):i===0?'T':'F')+'</span><span class="option-body">'+esc(value)+'</span></button>';
     }).join('')+'</div>';
   }
@@ -805,31 +1090,128 @@ async function startLibrary(embedded) {
   catch { /* Built-in materials remain available when device storage is disabled. */ }
   const picker=document.getElementById('material-file'), dialog=document.getElementById('import-dialog');
   const message=document.getElementById('import-status');
+  const preview=document.getElementById('import-preview'), list=document.getElementById('recognized-list');
+  const titleInput=document.getElementById('import-title-input');
+  const paste=document.getElementById('paste-panel'), source=document.getElementById('question-text');
+  const recognizeButton=document.getElementById('recognize-text');
+  const saveButton=document.getElementById('save-recognized'), close=dialog.querySelector('[data-close]');
+  let candidate=null, busy=false;
+  const clearPreview=()=>{
+    candidate=null;
+    preview.hidden=true;
+    list.replaceChildren();
+  };
+  function setBusy(value) {
+    busy=value;
+    for (const button of [picker,recognizeButton,saveButton,close]) button.disabled=value;
+  }
   const openImport=()=>{
-    picker.value=''; message.textContent=''; dialog.querySelector('[data-close]').textContent='关闭';
+    clearPreview(); picker.value=''; message.textContent=''; close.textContent='关闭';
+    source.value=''; titleInput.value=''; paste.open=false;
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
   };
-  dialog.querySelector('[data-close]').onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
+  close.onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
+  dialog.addEventListener('cancel',event=>{if (busy) event.preventDefault();});
   document.getElementById('open-import').onclick=openImport;
   const library=startPractice(quizzes,words,openImport);
-  picker.onchange=async()=>{
-    const f=picker.files[0]; if (!f) return;
-    picker.disabled=true; message.textContent='正在识别文件…';
+  async function storeItem(item) {
+    if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
+    const repeated=await saveMaterial(db,item);
+    if (![...quizzes,...words].some(v=>v.id===item.id)) add(item);
+    library.select(item);
+    clearPreview();
+    const count=item.kind==='quiz'?item.bank.questions.length+' 道题':item.words.length+' 个词';
+    message.textContent=(repeated?'已在资料库中：':'已导入：')+item.title+' · '+count;
+    close.textContent='完成';
+  }
+  function showPreview(result,raw,title) {
+    candidate=result;
+    source.value=raw;
+    titleInput.value=title.slice(0,120);
+    paste.open=false;
+    preview.hidden=false;
+    const names={choice:'单选',judgment:'判断',fill:'填空',subjective:'主观'};
+    const count=result.questions.filter(question=>question.ungraded).length;
+    message.textContent='识别出 '+result.questions.length+' 道题'+(count?'，其中 '+count+' 道需要核对':'')+
+      (result.unassigned?'。有未归入题目的原文可在编辑区核对':'')+'。';
+    for (const question of result.questions) {
+      const row=document.createElement('li');
+      const heading=document.createElement('strong');
+      heading.textContent=question.no+'. '+names[question.type]+(question.ungraded?' · 待核对':'');
+      const stem=document.createElement('p');
+      stem.textContent=question.stem;
+      row.append(heading,stem);
+      if (question.options?.length) {
+        const options=document.createElement('p');
+        options.textContent=question.options.map((option,i)=>String.fromCharCode(65+i)+'. '+option).join('\n');
+        row.append(options);
+      }
+      const answer=document.createElement('p');
+      const value=question.options?question.options[question.answer]:
+        Array.isArray(question.answer)?question.answer.filter(Boolean).join('；'):question.answer;
+      answer.textContent=value?'识别答案：'+value:(question.answerNote?'原文答案：'+question.answerNote:'待核对答案');
+      row.append(answer);
+      list.append(row);
+    }
+  }
+  function detectRaw(raw,title) {
+    const normalized=raw.split(/\r\n?|\n/).map(line=>line.replace(/^#{1,6}[ 	]+/,'')).join('\n');
+    const result=recognizeQuestions(normalized);
+    if (!result) throw Error('未找到编号题目。可在原文中用「1.」标记题目开头，再试一次');
+    showPreview(result,raw,title);
+  }
+  recognizeButton.onclick=()=>{
+    clearPreview();
     try {
-      if (f.size>16*1024*1024) throw Error('文件超过 16 MB，请拆分后导入');
-      const raw=await new Promise((resolve,reject)=>{
-        const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=()=>reject(Error('文件无法读取')); r.readAsText(f,'UTF-8');
+      if (source.value.length>2*1024*1024) throw Error('粘贴内容过长，请拆分后导入');
+      detectRaw(source.value,titleInput.value.trim() || '我的题库');
+    } catch(error) { message.textContent='识别失败：'+error.message; }
+  };
+  document.getElementById('edit-original').onclick=()=>{
+    paste.open=true;
+    source.focus();
+  };
+  source.oninput=()=>{
+    if (!candidate) return;
+    clearPreview();
+    message.textContent='原文已编辑，点「识别题目」更新预览。';
+  };
+  saveButton.onclick=async()=>{
+    if (!candidate || busy) return;
+    const title=titleInput.value.trim();
+    if (!title) { message.textContent='请填写题库名称'; titleInput.focus(); return; }
+    setBusy(true);
+    try {
+      const {questions}=candidate;
+      await storeItem(parseMaterial(JSON.stringify({version:1,title,questions}),'题库.json'));
+    } catch(error) { message.textContent='保存失败：'+error.message; }
+    finally { setBusy(false); }
+  };
+  picker.onchange=async()=>{
+    const file=picker.files[0]; if (!file || busy) return;
+    clearPreview(); source.value=''; paste.open=false;
+    setBusy(true); message.textContent='正在识别文件…';
+    try {
+      if (file.size>16*1024*1024) throw Error('文件超过 16 MB，请拆分后导入');
+      const title=file.name.replace(/\.[^./]+$/,'') || '我的题库';
+      const docx=/\.docx$/i.test(file.name);
+      if (/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) {
+        throw Error('目前可直接读取 Word 和文本。请粘贴 PDF 中选取的文字，或上传 Word 原件');
+      }
+      const raw=docx ? await readDocx(file) : await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('文件无法读取'));
+        reader.readAsText(file,'UTF-8');
       });
-      const item=parseMaterial(raw,f.name);
-      if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
-      const repeated=await saveMaterial(db,item);
-      if (![...quizzes,...words].some(v=>v.id===item.id)) add(item);
-      library.select(item);
-      const count=item.kind==='quiz'?item.bank.questions.length+' 道题':item.words.length+' 个词';
-      message.textContent=(repeated?'已在资料库中：':'已导入：')+item.title+' · '+count;
-      dialog.querySelector('[data-close]').textContent='完成';
-    } catch(e) { message.textContent='导入失败：'+e.message; }
-    finally { picker.value=''; picker.disabled=false; }
+      if (docx || /\.md$/i.test(file.name)) detectRaw(raw,title);
+      else if (/\.txt$/i.test(file.name) && !/^[{\[]/.test(raw.trim())) {
+        const result=recognizeQuestions(raw);
+        if (result) showPreview(result,raw,title);
+        else await storeItem(parseMaterial(raw,file.name));
+      } else await storeItem(parseMaterial(raw,file.name));
+    } catch(error) { message.textContent='导入失败：'+error.message; }
+    finally { picker.value=''; setBusy(false); }
   };
 }
 function startupError(e) { document.getElementById('main').textContent='学习资料加载失败：'+e.message; }

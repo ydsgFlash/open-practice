@@ -1,6 +1,8 @@
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {validateBank,validateCatalog} from '../docs/banks.mjs';
+import {recognizeQuestions} from '../docs/question-import.mjs';
+import {parseMaterial} from '../docs/materials.mjs';
 import {blankAnswers,grade,sanitizeProgress} from '../docs/core.mjs';
 const load = async name => JSON.parse(await readFile(new URL('../docs/banks/'+name+'.json',import.meta.url)));
 const catalog = await load('catalog');
@@ -29,3 +31,25 @@ assert.equal(grade(subjective,'新任务不加入队尾。先处理队首，再�
 assert.equal(grade(subjective,'放到队尾，先到先服务。'),null);
 assert.equal(grade({type:'subjective',answer:'x',rubric:[{point:'keyword',alternatives:[['cat']]}]},'category'),null);
 assert.equal(sanitizeProgress({version:1,answers:{q:{status:'pending'}},saved:[]},new Set(['q'])).answers.q.status,'pending');
+
+const recognized=recognizeQuestions(`一、单项选择题
+1. 适合排队的是哪种结构？
+A. 栈 B. 队列
+二、判断题
+2．栈先进先出。
+三、填空题
+3. 队列按___顺序操作。
+四、简答题
+4. 为什么？
+5. 无答案的题。
+参考答案：1. B 2. ×
+3. 先进先出
+4. 因为先进入的元素最先离开。`);
+assert.deepEqual(recognized.questions.map(q=>q.type),['choice','judgment','fill','subjective','subjective']);
+assert.deepEqual(recognized.questions.map(q=>q.answer),[1,1,['先进先出'],'因为先进入的元素最先离开。','']);
+assert.equal(recognized.questions[4].ungraded,true);
+const fromText=parseMaterial(JSON.stringify({title:'原始卷',questions:recognized.questions}),'直接导入.json');
+assert.equal(fromText.bank.questions.length,5);
+assert.equal(grade(fromText.bank.questions[4],'随便答'),null);
+const ambiguous=recognizeQuestions('1. 第一部分的问题\n一、判断题\n1. 编号重复的题。\n参考答案\n1. 对');
+assert.equal(ambiguous.questions.filter(q=>q.ungraded).length,2);

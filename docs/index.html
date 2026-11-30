@@ -31,7 +31,26 @@
     </div>
   </div>
   <div id="toast" role="status" aria-live="polite"></div>
-  <dialog id="import-dialog" aria-labelledby="import-title"><h2 id="import-title">导入学习资料</h2><p>题库选 JSON；词汇表选 CSV、TSV、TXT 或 JSON。表格每行一个词，前两列为单词、释义，第三列可放例句。</p><label class="file-field">选择本机文件<input id="material-file" type="file" accept=".json,.csv,.tsv,.txt,application/json,text/csv,text/plain,text/tab-separated-values"></label><p id="import-status" role="status" aria-live="polite"></p><button type="button" class="button secondary" data-close>关闭</button></dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title">
+    <h2 id="import-title">导入学习资料</h2>
+    <p>直接选 Word（.docx）、TXT 或 Markdown，应用会尝试把原始题目转成题库。也可以导入题库 JSON 或词表。</p>
+    <label class="file-field">选择本机文件<input id="material-file" type="file" accept=".docx,.txt,.md,.json,.csv,.tsv,application/json,text/csv,text/plain,text/tab-separated-values,application/vnd.openxmlformats-officedocument.wordprocessingml.document"></label>
+    <details id="paste-panel">
+      <summary>粘贴题目原文</summary>
+      <label class="file-field">题目原文<textarea id="question-text" rows="6" placeholder="1. 队列的特点是什么？&#10;A. 先进先出&#10;B. 后进先出&#10;答案：A"></textarea></label>
+      <button type="button" class="button secondary" id="recognize-text">识别题目</button>
+    </details>
+    <p id="import-status" role="status" aria-live="polite"></p>
+    <section id="import-preview" hidden>
+      <label class="file-field">题库名称<input id="import-title-input" type="text" maxlength="120"></label>
+      <ol id="recognized-list"></ol>
+      <div class="input-actions">
+        <button type="button" class="button primary" id="save-recognized">保存题库</button>
+        <button type="button" class="button secondary" id="edit-original">编辑识别原文</button>
+      </div>
+    </section>
+    <button type="button" class="button secondary" data-close>关闭</button>
+  </dialog>
   <dialog id="progress-dialog"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>管理练习进度</h2><p>作答、错题与收藏保存在这个浏览器。可导出备份后在另一设备导入。</p><div class="dialog-actions"><button class="button primary" id="export-progress">导出进度</button><label class="button secondary" for="import-progress">导入进度</label><input type="file" id="import-progress" accept="application/json" hidden></div><hr><button class="text-btn danger" id="reset-progress">清空当前题库进度</button></dialog>
   
   <script type="module" src="mobile.mjs"></script>

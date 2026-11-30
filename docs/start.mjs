@@ -1,4 +1,6 @@
 import { validateBank, validateCatalog } from './banks.mjs';
+import { readDocx } from './docx.mjs';
+import { recognizeQuestions } from './question-import.mjs';
 import { startPractice } from './app.js';
 import { parseMaterial, openMaterialStore, allMaterials, saveMaterial } from './materials.mjs';
 
@@ -26,31 +28,128 @@ async function startLibrary(embedded) {
   catch { /* Built-in materials remain available when device storage is disabled. */ }
   const picker=document.getElementById('material-file'), dialog=document.getElementById('import-dialog');
   const message=document.getElementById('import-status');
+  const preview=document.getElementById('import-preview'), list=document.getElementById('recognized-list');
+  const titleInput=document.getElementById('import-title-input');
+  const paste=document.getElementById('paste-panel'), source=document.getElementById('question-text');
+  const recognizeButton=document.getElementById('recognize-text');
+  const saveButton=document.getElementById('save-recognized'), close=dialog.querySelector('[data-close]');
+  let candidate=null, busy=false;
+  const clearPreview=()=>{
+    candidate=null;
+    preview.hidden=true;
+    list.replaceChildren();
+  };
+  function setBusy(value) {
+    busy=value;
+    for (const button of [picker,recognizeButton,saveButton,close]) button.disabled=value;
+  }
   const openImport=()=>{
-    picker.value=''; message.textContent=''; dialog.querySelector('[data-close]').textContent='关闭';
+    clearPreview(); picker.value=''; message.textContent=''; close.textContent='关闭';
+    source.value=''; titleInput.value=''; paste.open=false;
     if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open','');
   };
-  dialog.querySelector('[data-close]').onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
+  close.onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
+  dialog.addEventListener('cancel',event=>{if (busy) event.preventDefault();});
   document.getElementById('open-import').onclick=openImport;
   const library=startPractice(quizzes,words,openImport);
-  picker.onchange=async()=>{
-    const f=picker.files[0]; if (!f) return;
-    picker.disabled=true; message.textContent='正在识别文件…';
+  async function storeItem(item) {
+    if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
+    const repeated=await saveMaterial(db,item);
+    if (![...quizzes,...words].some(v=>v.id===item.id)) add(item);
+    library.select(item);
+    clearPreview();
+    const count=item.kind==='quiz'?item.bank.questions.length+' 道题':item.words.length+' 个词';
+    message.textContent=(repeated?'已在资料库中：':'已导入：')+item.title+' · '+count;
+    close.textContent='完成';
+  }
+  function showPreview(result,raw,title) {
+    candidate=result;
+    source.value=raw;
+    titleInput.value=title.slice(0,120);
+    paste.open=false;
+    preview.hidden=false;
+    const names={choice:'单选',judgment:'判断',fill:'填空',subjective:'主观'};
+    const count=result.questions.filter(question=>question.ungraded).length;
+    message.textContent='识别出 '+result.questions.length+' 道题'+(count?'，其中 '+count+' 道需要核对':'')+
+      (result.unassigned?'。有未归入题目的原文可在编辑区核对':'')+'。';
+    for (const question of result.questions) {
+      const row=document.createElement('li');
+      const heading=document.createElement('strong');
+      heading.textContent=question.no+'. '+names[question.type]+(question.ungraded?' · 待核对':'');
+      const stem=document.createElement('p');
+      stem.textContent=question.stem;
+      row.append(heading,stem);
+      if (question.options?.length) {
+        const options=document.createElement('p');
+        options.textContent=question.options.map((option,i)=>String.fromCharCode(65+i)+'. '+option).join('\n');
+        row.append(options);
+      }
+      const answer=document.createElement('p');
+      const value=question.options?question.options[question.answer]:
+        Array.isArray(question.answer)?question.answer.filter(Boolean).join('；'):question.answer;
+      answer.textContent=value?'识别答案：'+value:(question.answerNote?'原文答案：'+question.answerNote:'待核对答案');
+      row.append(answer);
+      list.append(row);
+    }
+  }
+  function detectRaw(raw,title) {
+    const normalized=raw.split(/\r\n?|\n/).map(line=>line.replace(/^#{1,6}[ 	]+/,'')).join('\n');
+    const result=recognizeQuestions(normalized);
+    if (!result) throw Error('未找到编号题目。可在原文中用「1.」标记题目开头，再试一次');
+    showPreview(result,raw,title);
+  }
+  recognizeButton.onclick=()=>{
+    clearPreview();
     try {
-      if (f.size>16*1024*1024) throw Error('文件超过 16 MB，请拆分后导入');
-      const raw=await new Promise((resolve,reject)=>{
-        const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=()=>reject(Error('文件无法读取')); r.readAsText(f,'UTF-8');
+      if (source.value.length>2*1024*1024) throw Error('粘贴内容过长，请拆分后导入');
+      detectRaw(source.value,titleInput.value.trim() || '我的题库');
+    } catch(error) { message.textContent='识别失败：'+error.message; }
+  };
+  document.getElementById('edit-original').onclick=()=>{
+    paste.open=true;
+    source.focus();
+  };
+  source.oninput=()=>{
+    if (!candidate) return;
+    clearPreview();
+    message.textContent='原文已编辑，点「识别题目」更新预览。';
+  };
+  saveButton.onclick=async()=>{
+    if (!candidate || busy) return;
+    const title=titleInput.value.trim();
+    if (!title) { message.textContent='请填写题库名称'; titleInput.focus(); return; }
+    setBusy(true);
+    try {
+      const {questions}=candidate;
+      await storeItem(parseMaterial(JSON.stringify({version:1,title,questions}),'题库.json'));
+    } catch(error) { message.textContent='保存失败：'+error.message; }
+    finally { setBusy(false); }
+  };
+  picker.onchange=async()=>{
+    const file=picker.files[0]; if (!file || busy) return;
+    clearPreview(); source.value=''; paste.open=false;
+    setBusy(true); message.textContent='正在识别文件…';
+    try {
+      if (file.size>16*1024*1024) throw Error('文件超过 16 MB，请拆分后导入');
+      const title=file.name.replace(/\.[^./]+$/,'') || '我的题库';
+      const docx=/\.docx$/i.test(file.name);
+      if (/\.(pdf|png|jpe?g|webp)$/i.test(file.name)) {
+        throw Error('目前可直接读取 Word 和文本。请粘贴 PDF 中选取的文字，或上传 Word 原件');
+      }
+      const raw=docx ? await readDocx(file) : await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onload=()=>resolve(reader.result);
+        reader.onerror=()=>reject(Error('文件无法读取'));
+        reader.readAsText(file,'UTF-8');
       });
-      const item=parseMaterial(raw,f.name);
-      if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
-      const repeated=await saveMaterial(db,item);
-      if (![...quizzes,...words].some(v=>v.id===item.id)) add(item);
-      library.select(item);
-      const count=item.kind==='quiz'?item.bank.questions.length+' 道题':item.words.length+' 个词';
-      message.textContent=(repeated?'已在资料库中：':'已导入：')+item.title+' · '+count;
-      dialog.querySelector('[data-close]').textContent='完成';
-    } catch(e) { message.textContent='导入失败：'+e.message; }
-    finally { picker.value=''; picker.disabled=false; }
+      if (docx || /\.md$/i.test(file.name)) detectRaw(raw,title);
+      else if (/\.txt$/i.test(file.name) && !/^[{\[]/.test(raw.trim())) {
+        const result=recognizeQuestions(raw);
+        if (result) showPreview(result,raw,title);
+        else await storeItem(parseMaterial(raw,file.name));
+      } else await storeItem(parseMaterial(raw,file.name));
+    } catch(error) { message.textContent='导入失败：'+error.message; }
+    finally { picker.value=''; setBusy(false); }
   };
 }
 function startupError(e) { document.getElementById('main').textContent='学习资料加载失败：'+e.message; }
