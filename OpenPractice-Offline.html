@@ -13,7 +13,7 @@
 
 .bank-picker{display:flex;align-items:center;gap:.5rem;font-size:.875rem}.bank-picker select{max-width:45vw;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:.4rem;padding:.4rem;font:inherit}
 
-#main h1{letter-spacing:-.035em}.section-toolbar h1{margin:0}.paper-card h2{font-size:1.25rem;margin:0 0 1.5rem}.paper-card [data-bank]{margin-top:auto;align-self:flex-start}.file-field,.word-tools label{display:grid;gap:.5rem;font-weight:600}.file-field input{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:8px}.word-tools{display:flex;align-items:end;gap:1rem;flex-wrap:wrap}.word-tools select,.spell-input{font:inherit;border:1px solid var(--line);border-radius:7px;padding:.65rem;color:var(--ink);background:white;max-width:100%}.word-tools select{min-width:12rem}.word-tools span{color:var(--muted)}.word-tabs{margin:1.3rem 0}.word-card{max-width:44rem;overflow-wrap:anywhere}.word-card h2{font-size:clamp(1.7rem,5vw,2.8rem);margin:.65rem 0 1.25rem}.word-card #definition{white-space:pre-line;line-height:1.65;margin:1rem 0}.word-card form:not([hidden]){display:grid;gap:.8rem;justify-items:start}.word-card .spell-input{width:100%}.paper-card h2,.word-tools label{overflow-wrap:anywhere;min-width:0}.word-tools select{max-width:min(75vw,32rem)}[hidden]{display:none!important}
+#main h1{letter-spacing:-.035em}.section-toolbar h1{margin:0}.paper-card h2{font-size:1.25rem;margin:0 0 1.5rem}.bank-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.85rem;margin-top:auto}.bank-actions .button{width:auto;margin:0}.bank-actions .text-btn{min-height:40px}.file-field,.word-tools label{display:grid;gap:.5rem;font-weight:600}.file-field input{width:100%;padding:.7rem;border:1px solid var(--line);border-radius:8px}.word-tools{display:flex;align-items:end;gap:1rem;flex-wrap:wrap}.word-tools select,.spell-input{font:inherit;border:1px solid var(--line);border-radius:7px;padding:.65rem;color:var(--ink);background:white;max-width:100%}.word-tools select{min-width:12rem}.word-tools span{color:var(--muted)}.word-tabs{margin:1.3rem 0}.word-card{max-width:44rem;overflow-wrap:anywhere}.word-card h2{font-size:clamp(1.7rem,5vw,2.8rem);margin:.65rem 0 1.25rem}.word-card #definition{white-space:pre-line;line-height:1.65;margin:1rem 0}.word-card form:not([hidden]){display:grid;gap:.8rem;justify-items:start}.word-card .spell-input{width:100%}.paper-card h2,.word-tools label{overflow-wrap:anywhere;min-width:0}.word-tools select{max-width:min(75vw,32rem)}[hidden]{display:none!important}
 
 #import-dialog{max-height:85vh;overflow:auto}
 #paste-panel{margin-top:1rem}
@@ -24,12 +24,19 @@
 #recognized-list{padding-left:1.5rem;max-height:14rem;overflow:auto;margin:1rem 0}
 #recognized-list li{padding:.65rem .5rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #recognized-list p{margin:.45rem 0 0;white-space:pre-wrap}
+
+.sidebar-backdrop{display:none}
+@media(max-width:680px){
+  .sidebar{z-index:11;visibility:hidden}
+  .shell.menu-open .sidebar{visibility:visible}
+  .shell.menu-open .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:10;background:#15241c55;touch-action:none}
+}
 </style>
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <div class="shell">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <a class="brand" href="#papers" aria-label="Open Practice 刷题室首页"><span class="brand-icon">{ }</span><span>Open Practice 刷题室<small>本地学习</small></span></a>
       <nav aria-label="主要导航">
         <a href="#papers" data-nav="papers"><span class="nav-icon">▤</span>我的题库</a>
@@ -39,8 +46,9 @@
       </nav>
       <div class="side-bottom"><div class="mini-progress"><span>已练习</span><strong id="all-progress">0 / 0</strong></div><div class="thin-bar"><i id="all-progress-bar"></i></div><p>练习进度保存在当前浏览器</p><button class="text-btn" id="data-options">管理进度</button></div>
     </aside>
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
     <div class="body-area">
-      <header class="topbar"><button id="menu-btn" class="icon-button" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 我的题库</div><button id="open-import" class="button primary">＋ 导入文件</button></header>
+      <header class="topbar"><button id="menu-btn" class="icon-button" aria-controls="sidebar" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 我的题库</div><button id="open-import" class="button primary">＋ 导入文件</button></header>
       <main id="main" tabindex="-1"><div class="loading">正在载入题库…</div></main>
 
       <dialog id="install-panel"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>安装到桌面</h2><p>Android 可在 Chrome 菜单中选择「添加到主屏幕」或「安装应用」。</p><p>iPhone 可在 Safari 的分享菜单中选择「添加到主屏幕」。</p><p>首次打开时保持联网，等页面显示「本机已缓存题库」再离线使用。</p></dialog>
@@ -375,6 +383,15 @@ function saveMaterial(db,item) {
     };
     tx.oncomplete=()=>resolve(repeated);
     tx.onabort=()=>reject(Error(conflict?'已有同名资料且内容不同，请修改题库标题或词表名称后再导入':'保存失败，请检查设备可用空间'));
+  });
+}
+
+function deleteMaterial(db,id) {
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction('materials','readwrite');
+    transaction.objectStore('materials').delete(id);
+    transaction.oncomplete=()=>resolve();
+    transaction.onabort=()=>reject(Error('无法删除本地题库，请重试'));
   });
 }
 
@@ -731,8 +748,15 @@ function showWords(root, lists, state, openImport, toast) {
   refresh();
 }
 
-function startPractice(quizzes, wordLists, openImport) {
+function startPractice(quizzes, wordLists, openImport, removeBank) {
 const root = document.getElementById('main');
+const shell=document.querySelector('.shell');
+const menuButton=document.getElementById('menu-btn');
+function setMenuOpen(open) {
+  shell.classList.toggle('menu-open',open);
+  menuButton.setAttribute('aria-expanded',String(open));
+  menuButton.setAttribute('aria-label',open?'收起导航':'展开导航');
+}
 let bank, bankId, idSet, questions, papers, STORAGE, progress;
 const wordState={id:'',mode:'cards'};
 try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
@@ -815,7 +839,8 @@ function renderBanks() {
     '<div class="paper-grid">'+quizzes.map((item,i)=>{
       const count=item.bank.questions.length;
       return '<article class="paper-card"><p class="small-note">'+count+' 道题</p><h2>'+esc(item.title)+'</h2>'+
-        '<button class="button primary" data-bank="'+i+'">进入练习 →</button></article>';
+        '<div class="bank-actions"><button class="button primary" data-bank="'+i+'">进入练习 →</button>'+
+        (item.id.startsWith('import:quiz:')?'<button class="text-btn danger" data-remove-bank="'+i+'">删除题库</button>':'')+'</div></article>';
     }).join('')+'</div>';
   document.getElementById('import-quiz').onclick=openImport;
   root.querySelectorAll('[data-bank]').forEach(button=>button.onclick=()=>{
@@ -824,6 +849,20 @@ function renderBanks() {
     if (session && session.ids.length===ids.length && session.ids.every((id,i)=>id===ids[i])) {
       location.hash='#practice/'+session.index;
     } else startSession(ids,bank.title);
+  });
+  root.querySelectorAll('[data-remove-bank]').forEach(button=>button.onclick=async()=>{
+    const item=quizzes[Number(button.dataset.removeBank)];
+    if (!item || !window.confirm('删除「'+item.title+'」？此设备上的作答、错题和收藏也会清除。')) return;
+    button.disabled=true;
+    try { await removeBank(item); }
+    catch(error) { button.disabled=false; toast(error.message); return; }
+    quizzes.splice(quizzes.indexOf(item),1);
+    if (bankId===item.id) useBank(quizzes[0]);
+    let message='题库已删除';
+    try { localStorage.removeItem('open-practice:'+item.id); }
+    catch { message='题库已删除，但浏览器未能清除作答记录'; }
+    render();
+    toast(message);
   });
 }
 function questionFilters() {
@@ -1015,8 +1054,7 @@ function render() {
   refreshSidebar(nav);
   const breadcrumbs={papers:'我的题库',words:'我的词汇表',wrong:bank.title+' / 错题本',saved:bank.title+' / 收藏夹',practice:progress.session?.name,summary:'本轮进度'};
   document.getElementById('breadcrumb').textContent=breadcrumbs[view]||'Open Practice';
-  document.querySelector('.shell').classList.remove('menu-open');
-  document.getElementById('menu-btn').setAttribute('aria-expanded','false');
+  setMenuOpen(false);
   window.scrollTo(0,0);
 }
 root.addEventListener('click',async event=>{
@@ -1025,11 +1063,21 @@ root.addEventListener('click',async event=>{
   try{await navigator.clipboard.writeText(copyBlocks[Number(button.dataset.copy)]);toast('代码已复制');}
   catch{toast('浏览器限制复制，可在代码块中选择文本复制');}
 });
-document.getElementById('menu-btn').onclick=()=>{
-  const open=document.querySelector('.shell').classList.toggle('menu-open');
-  document.getElementById('menu-btn').setAttribute('aria-expanded',String(open));
+menuButton.onclick=()=>setMenuOpen(!shell.classList.contains('menu-open'));
+document.querySelector('.sidebar-backdrop').onclick=()=>setMenuOpen(false);
+document.getElementById('sidebar').addEventListener('click',event=>{
+  if (event.target.closest('a')) setMenuOpen(false);
+});
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && shell.classList.contains('menu-open')) {
+    setMenuOpen(false);
+    menuButton.focus();
+  }
+});
+document.getElementById('data-options').onclick=()=>{
+  setMenuOpen(false);
+  document.getElementById('progress-dialog').showModal();
 };
-document.getElementById('data-options').onclick=()=>document.getElementById('progress-dialog').showModal();
 document.getElementById('export-progress').onclick=()=>{
   if (window.OfflineFiles) { OfflineFiles.exportProgress(JSON.stringify({...progress,bankId})); return; }
   const blob=new Blob([JSON.stringify({...progress,bankId},null,2)],{type:'application/json'});
@@ -1113,7 +1161,12 @@ async function startLibrary(embedded) {
   close.onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   dialog.addEventListener('cancel',event=>{if (busy) event.preventDefault();});
   document.getElementById('open-import').onclick=openImport;
-  const library=startPractice(quizzes,words,openImport);
+  async function removeBank(item) {
+    if (!db) throw Error('当前浏览器无法访问本地题库');
+    if (item.kind!=='quiz' || !item.id.startsWith('import:quiz:')) throw Error('请选择已导入的题库');
+    await deleteMaterial(db,item.id);
+  }
+  const library=startPractice(quizzes,words,openImport,removeBank);
   async function storeItem(item) {
     if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
     const repeated=await saveMaterial(db,item);

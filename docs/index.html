@@ -13,7 +13,7 @@
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
   <div class="shell">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <a class="brand" href="#papers" aria-label="Open Practice 刷题室首页"><span class="brand-icon">{ }</span><span>Open Practice 刷题室<small>本地学习</small></span></a>
       <nav aria-label="主要导航">
         <a href="#papers" data-nav="papers"><span class="nav-icon">▤</span>我的题库</a>
@@ -23,8 +23,9 @@
       </nav>
       <div class="side-bottom"><div class="mini-progress"><span>已练习</span><strong id="all-progress">0 / 0</strong></div><div class="thin-bar"><i id="all-progress-bar"></i></div><p>练习进度保存在当前浏览器</p><button class="text-btn" id="data-options">管理进度</button></div>
     </aside>
+    <div class="sidebar-backdrop" aria-hidden="true"></div>
     <div class="body-area">
-      <header class="topbar"><button id="menu-btn" class="icon-button" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 我的题库</div><button id="open-import" class="button primary">＋ 导入文件</button></header>
+      <header class="topbar"><button id="menu-btn" class="icon-button" aria-controls="sidebar" aria-label="展开导航" aria-expanded="false">☰</button><div id="breadcrumb">题库 / 我的题库</div><button id="open-import" class="button primary">＋ 导入文件</button></header>
       <main id="main" tabindex="-1"><div class="loading">正在载入题库…</div></main>
       <footer class="site-footer"><button class="text-btn" id="mobile-install">安装到桌面</button><span id="offline-state" role="status">正在准备离线题库…</span></footer>
       <dialog id="install-panel"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>安装到桌面</h2><p>Android 可在 Chrome 菜单中选择「添加到主屏幕」或「安装应用」。</p><p>iPhone 可在 Safari 的分享菜单中选择「添加到主屏幕」。</p><p>首次打开时保持联网，等页面显示「本机已缓存题库」再离线使用。</p></dialog>

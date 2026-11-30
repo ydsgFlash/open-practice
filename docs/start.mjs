@@ -2,7 +2,7 @@ import { validateBank, validateCatalog } from './banks.mjs';
 import { readDocx } from './docx.mjs';
 import { recognizeQuestions } from './question-import.mjs';
 import { startPractice } from './app.js';
-import { parseMaterial, openMaterialStore, allMaterials, saveMaterial } from './materials.mjs';
+import { parseMaterial, openMaterialStore, allMaterials, saveMaterial, deleteMaterial } from './materials.mjs';
 
 async function readJSON(path) {
   const response=await fetch(path);
@@ -51,7 +51,12 @@ async function startLibrary(embedded) {
   close.onclick=()=>dialog.close?dialog.close():dialog.removeAttribute('open');
   dialog.addEventListener('cancel',event=>{if (busy) event.preventDefault();});
   document.getElementById('open-import').onclick=openImport;
-  const library=startPractice(quizzes,words,openImport);
+  async function removeBank(item) {
+    if (!db) throw Error('当前浏览器无法访问本地题库');
+    if (item.kind!=='quiz' || !item.id.startsWith('import:quiz:')) throw Error('请选择已导入的题库');
+    await deleteMaterial(db,item.id);
+  }
+  const library=startPractice(quizzes,words,openImport,removeBank);
   async function storeItem(item) {
     if (!db) throw Error('当前浏览器未开放本地存储，请用普通浏览窗口打开');
     const repeated=await saveMaterial(db,item);

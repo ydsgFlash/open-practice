@@ -120,3 +120,12 @@ export function saveMaterial(db,item) {
     tx.onabort=()=>reject(Error(conflict?'已有同名资料且内容不同，请修改题库标题或词表名称后再导入':'保存失败，请检查设备可用空间'));
   });
 }
+
+export function deleteMaterial(db,id) {
+  return new Promise((resolve,reject)=>{
+    const transaction=db.transaction('materials','readwrite');
+    transaction.objectStore('materials').delete(id);
+    transaction.oncomplete=()=>resolve();
+    transaction.onabort=()=>reject(Error('无法删除本地题库，请重试'));
+  });
+}

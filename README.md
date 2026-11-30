@@ -4,10 +4,10 @@ Open Practice 是一个离线学习工具。在网页或 Android 应用内导入
 
 ## 直接下载
 
-| 想怎么用 | 下载 | 
+| 想怎么用 | 下载 |
 |---|---|
-| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) | 
-| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) | 
+| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) |
+| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) |
 
 下载 HTML 后用浏览器打开；Android 下载 APK 后安装。首页的 **＋ 导入文件** 可直接选择原始试题文档，也可以粘贴题目原文。两种版本都可在断网时首次打开、导入和学习。
 
@@ -44,6 +44,8 @@ take notes,记笔记,I take notes when I read.
 ```
 
 JSON 词表可写成 `{"title":"我的词表","words":[{"word":"recall","meaning":"回忆起","example":"Try to recall the word."}]}`。导入后可从「我的词汇表」切换不同的词表。
+
+在「我的题库」里，自己导入的题库可点「删除题库」。确认后会清除当前设备上该题库的作答、错题和收藏。
 
 ## 题型与自动判分
 

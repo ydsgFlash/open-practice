@@ -1,7 +1,14 @@
 import { grade, freshProgress, sanitizeProgress, statistics, blankAnswers, gradeBlank, matchedPoints } from './core.mjs';
 import { showWords } from './words.mjs';
-export function startPractice(quizzes, wordLists, openImport) {
+export function startPractice(quizzes, wordLists, openImport, removeBank) {
 const root = document.getElementById('main');
+const shell=document.querySelector('.shell');
+const menuButton=document.getElementById('menu-btn');
+function setMenuOpen(open) {
+  shell.classList.toggle('menu-open',open);
+  menuButton.setAttribute('aria-expanded',String(open));
+  menuButton.setAttribute('aria-label',open?'收起导航':'展开导航');
+}
 let bank, bankId, idSet, questions, papers, STORAGE, progress;
 const wordState={id:'',mode:'cards'};
 try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
@@ -84,7 +91,8 @@ function renderBanks() {
     '<div class="paper-grid">'+quizzes.map((item,i)=>{
       const count=item.bank.questions.length;
       return '<article class="paper-card"><p class="small-note">'+count+' 道题</p><h2>'+esc(item.title)+'</h2>'+
-        '<button class="button primary" data-bank="'+i+'">进入练习 →</button></article>';
+        '<div class="bank-actions"><button class="button primary" data-bank="'+i+'">进入练习 →</button>'+
+        (item.id.startsWith('import:quiz:')?'<button class="text-btn danger" data-remove-bank="'+i+'">删除题库</button>':'')+'</div></article>';
     }).join('')+'</div>';
   document.getElementById('import-quiz').onclick=openImport;
   root.querySelectorAll('[data-bank]').forEach(button=>button.onclick=()=>{
@@ -93,6 +101,20 @@ function renderBanks() {
     if (session && session.ids.length===ids.length && session.ids.every((id,i)=>id===ids[i])) {
       location.hash='#practice/'+session.index;
     } else startSession(ids,bank.title);
+  });
+  root.querySelectorAll('[data-remove-bank]').forEach(button=>button.onclick=async()=>{
+    const item=quizzes[Number(button.dataset.removeBank)];
+    if (!item || !window.confirm('删除「'+item.title+'」？此设备上的作答、错题和收藏也会清除。')) return;
+    button.disabled=true;
+    try { await removeBank(item); }
+    catch(error) { button.disabled=false; toast(error.message); return; }
+    quizzes.splice(quizzes.indexOf(item),1);
+    if (bankId===item.id) useBank(quizzes[0]);
+    let message='题库已删除';
+    try { localStorage.removeItem('open-practice:'+item.id); }
+    catch { message='题库已删除，但浏览器未能清除作答记录'; }
+    render();
+    toast(message);
   });
 }
 function questionFilters() {
@@ -284,8 +306,7 @@ function render() {
   refreshSidebar(nav);
   const breadcrumbs={papers:'我的题库',words:'我的词汇表',wrong:bank.title+' / 错题本',saved:bank.title+' / 收藏夹',practice:progress.session?.name,summary:'本轮进度'};
   document.getElementById('breadcrumb').textContent=breadcrumbs[view]||'Open Practice';
-  document.querySelector('.shell').classList.remove('menu-open');
-  document.getElementById('menu-btn').setAttribute('aria-expanded','false');
+  setMenuOpen(false);
   window.scrollTo(0,0);
 }
 root.addEventListener('click',async event=>{
@@ -294,11 +315,21 @@ root.addEventListener('click',async event=>{
   try{await navigator.clipboard.writeText(copyBlocks[Number(button.dataset.copy)]);toast('代码已复制');}
   catch{toast('浏览器限制复制，可在代码块中选择文本复制');}
 });
-document.getElementById('menu-btn').onclick=()=>{
-  const open=document.querySelector('.shell').classList.toggle('menu-open');
-  document.getElementById('menu-btn').setAttribute('aria-expanded',String(open));
+menuButton.onclick=()=>setMenuOpen(!shell.classList.contains('menu-open'));
+document.querySelector('.sidebar-backdrop').onclick=()=>setMenuOpen(false);
+document.getElementById('sidebar').addEventListener('click',event=>{
+  if (event.target.closest('a')) setMenuOpen(false);
+});
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && shell.classList.contains('menu-open')) {
+    setMenuOpen(false);
+    menuButton.focus();
+  }
+});
+document.getElementById('data-options').onclick=()=>{
+  setMenuOpen(false);
+  document.getElementById('progress-dialog').showModal();
 };
-document.getElementById('data-options').onclick=()=>document.getElementById('progress-dialog').showModal();
 document.getElementById('export-progress').onclick=()=>{
   if (window.OfflineFiles) { OfflineFiles.exportProgress(JSON.stringify({...progress,bankId})); return; }
   const blob=new Blob([JSON.stringify({...progress,bankId},null,2)],{type:'application/json'});
