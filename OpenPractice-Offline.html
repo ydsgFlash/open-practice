@@ -63,6 +63,7 @@ h3 { font-size: 17px; }
 .sidebar nav a.active { background: #e9eff8; color: #354f84; font-weight: 700; box-shadow: inset 2px 0 var(--accent); }
 .nav-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .side-bottom { margin-top: auto; padding: 24px 8px 0; }
+.side-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .mini-progress { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .thin-bar { height: 5px; background: #e1e6ed; border-radius: 8px; overflow: hidden; margin: 9px 0 12px; }
 .thin-bar i { display: block; width: 0; height: 100%; background: #6379a6; }
@@ -235,6 +236,13 @@ dialog { width: min(450px, calc(100% - 28px)); max-height: 88vh; overflow: auto;
 dialog::backdrop { background: #211f325e; }
 .dialog-close { position: absolute; top: 6px; right: 8px; }
 dialog p { margin: 10px 0 16px; color: var(--muted); }
+#privacy-dialog { width: min(600px, calc(100% - 28px)); padding: clamp(16px, 4vw, 28px); }
+#privacy-dialog section { margin-block: 16px; }
+#privacy-dialog section + section { border-top: 1px solid var(--line); padding-top: 16px; }
+#privacy-dialog dl { margin: 10px 0 0; }
+#privacy-dialog dt { font-weight: 650; margin-top: 10px; }
+#privacy-dialog dd { margin: 2px 0 0; color: var(--muted); }
+#privacy-dialog form { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding-top: 8px; background: var(--paper); }
 dialog hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 #paste-panel { margin: 16px 0; }
 #paste-panel summary { font-weight: 600; color: var(--accent); margin-bottom: 8px; }
@@ -370,7 +378,15 @@ dialog hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
         <a href="#wrong" data-nav="wrong"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-wrong"/></svg>错题本<span id="wrong-count" class="nav-count"></span></a>
         <a href="#saved" data-nav="saved"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-saved"/></svg>收藏夹<span id="saved-count" class="nav-count"></span></a>
       </nav>
-      <div class="side-bottom"><div class="mini-progress"><span>当前题库进度</span><strong id="all-progress">0 / 0</strong></div><div class="thin-bar"><i id="all-progress-bar"></i></div><p>练习进度保存在当前浏览器</p><button class="text-btn" id="data-options">管理进度</button></div>
+      <div class="side-bottom">
+        <div class="mini-progress"><span>当前题库进度</span><strong id="all-progress">0 / 0</strong></div>
+        <div class="thin-bar"><i id="all-progress-bar"></i></div>
+        <p>练习进度保存在当前浏览器</p>
+        <div class="side-actions">
+          <button class="text-btn" id="data-options">管理进度</button>
+          <button class="text-btn" id="open-privacy" aria-haspopup="dialog">隐私与安全</button>
+        </div>
+      </div>
     </aside>
     <div class="sidebar-backdrop" aria-hidden="true"></div>
     <div class="body-area">
@@ -439,6 +455,34 @@ dialog hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
       <button type="button" class="button primary" id="restore-backup" disabled>恢复备份</button>
       <button type="button" class="button secondary" id="close-backup">关闭</button>
     </div>
+  </dialog>
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">隐私与安全</h2>
+    <section aria-labelledby="privacy-statement">
+      <h3 id="privacy-statement">隐私声明</h3>
+      <dl>
+        <dt>本机保存</dt>
+        <dd>你选择导入的题库和词表，以及作答、收藏、考试和复习记录，保存在当前浏览器或 Android 应用中。本项目无需账号，没有云同步或内置使用分析，应用不会主动上传学习记录。</dd>
+        <dt>联网请求</dt>
+        <dd>访问托管网页或从 GitHub 下载时，服务可能记录 IP 地址等访问数据。联网浏览器显示含外部图片的题目时，也可能向图片服务器发出请求。如果你自行把资料交给外部 AI 整理，资料由该 AI 服务按其隐私设置处理。</dd>
+        <dt>导出与删除</dt>
+        <dd>在「管理进度 → 备份与恢复」可以导出或恢复全量备份。在「我的题库 → 管理题库」可以删除导入的题库及其相关记录。若要清除所有本地资料，请清理浏览器中对应的站点或文件数据，或从 Android 系统设置清除应用存储。已导出的备份需单独删除。</dd>
+      </dl>
+    </section>
+    <section aria-labelledby="privacy-safety">
+      <h3 id="privacy-safety">安全使用协议</h3>
+      <dl>
+        <dt>文件和备份</dt>
+        <dd>只导入可信来源的题库、词表和备份。全量备份是未加密的 JSON，可包含题库内容和个人作答记录，请保存在自己控制的位置，避免公开分享。对陌生题库，优先使用纯文字版本或断网打开离线 HTML。</dd>
+        <dt>安装与考试</dt>
+        <dd>从项目的 GitHub Releases 下载 APK。更换预览版之前请先备份，以便遇到签名冲突时恢复数据。考试模式供个人模拟，题目、答案和评分均在本机处理。</dd>
+        <dt>报告问题</dt>
+        <dd>请记录受影响的版本、运行环境和现象。到项目 GitHub 仓库的「Security → Advisories」查看是否提供私下报告入口。如需公开留言请求私下联系方式，请勿附带个人资料、备份文件或可被利用的细节。</dd>
+      </dl>
+    </section>
+    <form method="dialog">
+      <button class="button secondary" autofocus>关闭</button>
+    </form>
   </dialog>
   
   <script type="module">globalThis.openPracticeBundle={"catalog": [{"id": "ds", "title": "数据结构入门"}], "banks": {"ds": {"version": 1, "title": "数据结构入门", "codeLabel": "伪代码", "papers": [{"id": "basics", "title": "树与队列入门练习", "year": "原创示例", "kind": "基础练习"}], "topics": [{"id": "trees", "title": "二叉树", "description": "遍历与二叉搜索树", "icon": "T"}, {"id": "queues", "title": "队列", "description": "先进先出与操作顺序", "icon": "Q"}], "questions": [{"id": "ds-1", "paper": "basics", "no": "1", "type": "choice", "title": "二叉搜索树的中序遍历", "topics": ["trees"], "stem": "向空二叉搜索树依次插入 8、3、10、6，中序遍历的结果是什么？", "answer": 1, "explanation": [{"title": "解题思路", "text": "6 大于 3 且小于 8，成为 3 的右孩子。中序按照左子树、根、右子树访问，所以先访问 3、6，再访问 8、10。"}], "options": ["8 3 6 10", "3 6 8 10", "3 8 6 10", "10 8 6 3"]}, {"id": "ds-2", "paper": "basics", "no": "2", "type": "judgment", "title": "判断队首元素", "topics": ["queues"], "stem": "空队列先后入队 A、B，出队一次后再入队 C。此时队首是 B。", "answer": 0, "explanation": [{"title": "解题思路", "text": "先入队的 A 已经出队，队列从头到尾为 B、C。入队只改变队尾，所以下一次出队的是 B。"}], "options": ["正确", "错误"]}, {"id": "ds-3", "paper": "basics", "no": "3", "type": "output", "title": "模拟队列的输出", "topics": ["queues"], "stem": "队列初始为空。按执行顺序，每行写下一个输出。", "answer": "4\n7", "explanation": [{"title": "解题思路", "text": "第一次出队时顺序是 4、7，所以打印 4。加入 2 后顺序是 7、2，第二次打印 7。"}], "code": "enqueue(4)\nenqueue(7)\nprint(dequeue())\nenqueue(2)\nprint(dequeue())"}, {"id": "ds-4", "paper": "basics", "no": "4", "type": "blanks", "title": "二叉树结点计数", "topics": ["trees"], "stem": "补全递归函数。空树返回 0，每个非空结点计数一次。", "code": "count(t):\n    if t is null: return [[1]]\n    return [[2]] + count(t.left) + count(t.right)", "answer": ["0", "1"], "explanation": [{"title": "递归的两部分", "text": "空树没有结点，返回 0。对于非空树，左右子树的计数之和只包含后代，因此还要加 1 计入根结点。"}]}, {"id": "ds-5", "paper": "basics", "no": "5", "type": "design", "title": "按层访问二叉树", "topics": ["trees", "queues"], "stem": "给定一棵二叉树的根结点，写出从上到下、每层从左到右输出结点值的伪代码。", "reference": "levelOrder(root):\n    if root is null: return\n    enqueue(root)\n    while queue is not empty:\n        node = dequeue()\n        print(node.value)\n        if node.left is not null: enqueue(node.left)\n        if node.right is not null: enqueue(node.right)", "explanation": [{"title": "为什么用队列", "text": "当前层还没访问的结点在队首，新发现的孩子排到队尾。每次先加入左孩子，保证同层从左向右。每个结点恰好入队、出队各一次，时间复杂度为 O(n)。"}]}, {"id": "ds-6", "paper": "basics", "no": "6", "type": "fill", "title": "队列的操作规则", "topics": ["queues"], "stem": "队列的出队顺序遵循 [[1]] 原则；栈的出栈顺序遵循 [[2]] 原则。", "answer": [["先进先出", "先入先出", "FIFO"], ["后进先出", "后入先出", "LIFO"]], "explanation": [{"title": "对比队列与栈", "text": "队列从队尾加入、从队首移除，先加入的元素最先离开。栈在同一端压入和弹出元素，最后压入的元素最先离开。"}]}, {"id": "ds-7", "paper": "basics", "no": "7", "type": "subjective", "title": "为什么打印任务适合用队列", "topics": ["queues"], "stem": "打印机每次只能处理一个任务。请说明等待打印的任务应该如何加入和取出，以及这样安排能保证什么？", "answer": "新任务加入队尾，打印机从队首取出等待最久的任务，保证先提交的任务先打印。", "rubric": [{"point": "新任务加入队尾", "alternatives": [["加入队尾"], ["放到队尾"], ["排到末尾"]]}, {"point": "每次从队首取出任务", "alternatives": [["从队首取出"], ["先处理队首"], ["取出队头"]]}, {"point": "依提交顺序处理", "alternatives": [["先提交的任务先打印"], ["按提交顺序打印"], ["先进先出"], ["先到先服务"]]}], "explanation": [{"title": "跟踪任务队列", "text": "若 A 先提交、B 后提交，A 排在队首，B 加入队尾。打印机从队首取走 A 后，B 成为新队首。这使处理顺序与提交顺序一致。"}]}]}}};
@@ -2496,6 +2540,16 @@ document.addEventListener('keydown',event=>{
     menuButton.focus();
   }
 });
+const privacyButton=document.getElementById('open-privacy');
+const privacyDialog=document.getElementById('privacy-dialog');
+privacyButton.onclick=()=>{
+  if (shell.classList.contains('menu-open')) {
+    setMenuOpen(false);
+    menuButton.focus();
+  }
+  privacyDialog.showModal();
+  privacyDialog.scrollTop=0;
+};
 document.getElementById('data-options').onclick=()=>{
   setMenuOpen(false);
   document.getElementById('progress-dialog').showModal();

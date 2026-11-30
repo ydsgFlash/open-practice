@@ -42,6 +42,28 @@ with sync_playwright() as p:
   menu.click()
   page.locator('[data-nav="papers"]').click()
   expect(menu).to_have_attribute('aria-expanded','false')
+  privacy=page.get_by_role('dialog',name='隐私与安全')
+  for width in (320,1440):
+   page.set_viewport_size({'width':width,'height':600})
+   ctx.set_offline(True)
+   try:
+    privacy_opener=page.get_by_role('button',name='隐私与安全')
+    if width==320:
+     menu.click()
+    privacy_opener.click()
+    expect(privacy.get_by_role('heading',name='隐私声明')).to_be_visible()
+    expect(privacy.get_by_role('heading',name='安全使用协议')).to_be_visible()
+    expect(privacy).to_contain_text('未加密的 JSON')
+    expect(menu).to_have_attribute('aria-expanded','false')
+    if width==320:
+     privacy.get_by_role('button',name='关闭').click()
+    else:
+     page.keyboard.press('Escape')
+    expect(privacy).to_be_hidden()
+    expect(menu if width==320 else privacy_opener).to_be_focused()
+   finally:
+    ctx.set_offline(False)
+  page.set_viewport_size({'width':390,'height':844})
   def upload(name,data,expected):
    page.locator('#open-import').click()
    page.locator('#material-file').set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':data.encode()})

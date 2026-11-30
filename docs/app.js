@@ -399,6 +399,16 @@ document.addEventListener('keydown',event=>{
     menuButton.focus();
   }
 });
+const privacyButton=document.getElementById('open-privacy');
+const privacyDialog=document.getElementById('privacy-dialog');
+privacyButton.onclick=()=>{
+  if (shell.classList.contains('menu-open')) {
+    setMenuOpen(false);
+    menuButton.focus();
+  }
+  privacyDialog.showModal();
+  privacyDialog.scrollTop=0;
+};
 document.getElementById('data-options').onclick=()=>{
   setMenuOpen(false);
   document.getElementById('progress-dialog').showModal();

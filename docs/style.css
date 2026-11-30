@@ -53,6 +53,7 @@ h3 { font-size: 17px; }
 .sidebar nav a.active { background: #e9eff8; color: #354f84; font-weight: 700; box-shadow: inset 2px 0 var(--accent); }
 .nav-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .side-bottom { margin-top: auto; padding: 24px 8px 0; }
+.side-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .mini-progress { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
 .thin-bar { height: 5px; background: #e1e6ed; border-radius: 8px; overflow: hidden; margin: 9px 0 12px; }
 .thin-bar i { display: block; width: 0; height: 100%; background: #6379a6; }
@@ -225,6 +226,13 @@ dialog { width: min(450px, calc(100% - 28px)); max-height: 88vh; overflow: auto;
 dialog::backdrop { background: #211f325e; }
 .dialog-close { position: absolute; top: 6px; right: 8px; }
 dialog p { margin: 10px 0 16px; color: var(--muted); }
+#privacy-dialog { width: min(600px, calc(100% - 28px)); padding: clamp(16px, 4vw, 28px); }
+#privacy-dialog section { margin-block: 16px; }
+#privacy-dialog section + section { border-top: 1px solid var(--line); padding-top: 16px; }
+#privacy-dialog dl { margin: 10px 0 0; }
+#privacy-dialog dt { font-weight: 650; margin-top: 10px; }
+#privacy-dialog dd { margin: 2px 0 0; color: var(--muted); }
+#privacy-dialog form { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding-top: 8px; background: var(--paper); }
 dialog hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
 #paste-panel { margin: 16px 0; }
 #paste-panel summary { font-weight: 600; color: var(--accent); margin-bottom: 8px; }

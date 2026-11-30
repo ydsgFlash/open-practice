@@ -37,7 +37,15 @@
         <a href="#wrong" data-nav="wrong"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-wrong"/></svg>错题本<span id="wrong-count" class="nav-count"></span></a>
         <a href="#saved" data-nav="saved"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-saved"/></svg>收藏夹<span id="saved-count" class="nav-count"></span></a>
       </nav>
-      <div class="side-bottom"><div class="mini-progress"><span>当前题库进度</span><strong id="all-progress">0 / 0</strong></div><div class="thin-bar"><i id="all-progress-bar"></i></div><p>练习进度保存在当前浏览器</p><button class="text-btn" id="data-options">管理进度</button></div>
+      <div class="side-bottom">
+        <div class="mini-progress"><span>当前题库进度</span><strong id="all-progress">0 / 0</strong></div>
+        <div class="thin-bar"><i id="all-progress-bar"></i></div>
+        <p>练习进度保存在当前浏览器</p>
+        <div class="side-actions">
+          <button class="text-btn" id="data-options">管理进度</button>
+          <button class="text-btn" id="open-privacy" aria-haspopup="dialog">隐私与安全</button>
+        </div>
+      </div>
     </aside>
     <div class="sidebar-backdrop" aria-hidden="true"></div>
     <div class="body-area">
@@ -106,6 +114,34 @@
       <button type="button" class="button primary" id="restore-backup" disabled>恢复备份</button>
       <button type="button" class="button secondary" id="close-backup">关闭</button>
     </div>
+  </dialog>
+  <dialog id="privacy-dialog" aria-labelledby="privacy-title">
+    <h2 id="privacy-title">隐私与安全</h2>
+    <section aria-labelledby="privacy-statement">
+      <h3 id="privacy-statement">隐私声明</h3>
+      <dl>
+        <dt>本机保存</dt>
+        <dd>你选择导入的题库和词表，以及作答、收藏、考试和复习记录，保存在当前浏览器或 Android 应用中。本项目无需账号，没有云同步或内置使用分析，应用不会主动上传学习记录。</dd>
+        <dt>联网请求</dt>
+        <dd>访问托管网页或从 GitHub 下载时，服务可能记录 IP 地址等访问数据。联网浏览器显示含外部图片的题目时，也可能向图片服务器发出请求。如果你自行把资料交给外部 AI 整理，资料由该 AI 服务按其隐私设置处理。</dd>
+        <dt>导出与删除</dt>
+        <dd>在「管理进度 → 备份与恢复」可以导出或恢复全量备份。在「我的题库 → 管理题库」可以删除导入的题库及其相关记录。若要清除所有本地资料，请清理浏览器中对应的站点或文件数据，或从 Android 系统设置清除应用存储。已导出的备份需单独删除。</dd>
+      </dl>
+    </section>
+    <section aria-labelledby="privacy-safety">
+      <h3 id="privacy-safety">安全使用协议</h3>
+      <dl>
+        <dt>文件和备份</dt>
+        <dd>只导入可信来源的题库、词表和备份。全量备份是未加密的 JSON，可包含题库内容和个人作答记录，请保存在自己控制的位置，避免公开分享。对陌生题库，优先使用纯文字版本或断网打开离线 HTML。</dd>
+        <dt>安装与考试</dt>
+        <dd>从项目的 GitHub Releases 下载 APK。更换预览版之前请先备份，以便遇到签名冲突时恢复数据。考试模式供个人模拟，题目、答案和评分均在本机处理。</dd>
+        <dt>报告问题</dt>
+        <dd>请记录受影响的版本、运行环境和现象。到项目 GitHub 仓库的「Security → Advisories」查看是否提供私下报告入口。如需公开留言请求私下联系方式，请勿附带个人资料、备份文件或可被利用的细节。</dd>
+      </dl>
+    </section>
+    <form method="dialog">
+      <button class="button secondary" autofocus>关闭</button>
+    </form>
   </dialog>
   <script type="module" src="mobile.mjs"></script>
   <script type="module" src="start.mjs"></script>
