@@ -1,3 +1,4 @@
+import {examResults} from '../docs/exam.mjs';
 import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {validateBank,validateCatalog} from '../docs/banks.mjs';
@@ -53,3 +54,14 @@ assert.equal(fromText.bank.questions.length,5);
 assert.equal(grade(fromText.bank.questions[4],'随便答'),null);
 const ambiguous=recognizeQuestions('1. 第一部分的问题\n一、判断题\n1. 编号重复的题。\n参考答案\n1. 对');
 assert.equal(ambiguous.questions.filter(q=>q.ungraded).length,2);
+
+const results=examResults([
+  {id:'q1',type:'choice',answer:0},
+  {id:'q2',type:'judgment',answer:1},
+  {id:'q3',type:'subjective',answer:'expected'},
+  {id:'q4',type:'design'},
+  {id:'q5',type:'output',answer:''},
+  {id:'q6',type:'fill',answer:['one','two']},
+  {id:'q7',type:'judgment',answer:1,ungraded:true}
+],{q1:0,q3:'different',q4:'a draft',q5:'',q6:['one','']});
+assert.deepEqual(results.map(result=>result.status),['correct','blank','pending','ungraded','correct','blank','ungraded']);

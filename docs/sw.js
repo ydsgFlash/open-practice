@@ -1,8 +1,8 @@
 // Bump this revision when releasing changes to the shell or question banks.
 const scope = self.registration.scope;
 const prefix = 'open-practice-' + new URL(scope).pathname + '-';
-const cacheName = prefix + 'study-6';
-const shell = ['index.html','app.js','docx.mjs','question-import.mjs','words.mjs','materials.mjs','start.mjs','banks.mjs','core.mjs','style.css',
+const cacheName = prefix + 'study-7';
+const shell = ['index.html','app.js','exam.mjs','docx.mjs','question-import.mjs','words.mjs','materials.mjs','start.mjs','banks.mjs','core.mjs','style.css',
   'mobile.mjs','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','banks/catalog.json'];
 self.addEventListener('install', event => event.waitUntil((async () => {
   const cache = await caches.open(cacheName);

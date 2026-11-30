@@ -1,4 +1,5 @@
 import { grade, freshProgress, sanitizeProgress, statistics, blankAnswers, gradeBlank, matchedPoints } from './core.mjs';
+import { createExamView, examStorageKey } from './exam.mjs';
 import { showWords } from './words.mjs';
 export function startPractice(quizzes, wordLists, openImport, removeBank) {
 const root = document.getElementById('main');
@@ -14,6 +15,8 @@ const wordState={id:'',mode:'cards'};
 try { wordState.id=localStorage.getItem('open-practice:last-words') || ''; } catch {}
 const types = { choice:'单选题', judgment:'判断题', output:'输出题', blanks:'程序填空', fill:'填空题', subjective:'主观题', design:'综合编程' };
 const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const exam=createExamView({root,quizzes,escape:esc,types,codeBox,explanation:explanationHTML,toast});
+
 
 let filter = { type:'all', search:'' };
 const hasBlanks = q => q.type==='blanks' || q.type==='fill';
@@ -90,8 +93,10 @@ function renderBanks() {
   root.innerHTML='<div class="section-toolbar"><h1>我的题库</h1><button class="button secondary" id="import-quiz">导入题库</button></div>'+
     '<div class="paper-grid">'+quizzes.map((item,i)=>{
       const count=item.bank.questions.length;
+      const examLabel=exam.entry(item);
       return '<article class="paper-card"><p class="small-note">'+count+' 道题</p><h2>'+esc(item.title)+'</h2>'+
-        '<div class="bank-actions"><button class="button primary" data-bank="'+i+'">进入练习 →</button>'+
+        '<div class="bank-actions"><button class="button primary" data-bank="'+i+'">刷题模式</button>'+
+        '<a class="button secondary" href="#exam-setup/'+encodeURIComponent(item.id)+'">'+examLabel+'</a>'+
         (item.id.startsWith('import:quiz:')?'<button class="text-btn danger" data-remove-bank="'+i+'">删除题库</button>':'')+'</div></article>';
     }).join('')+'</div>';
   document.getElementById('import-quiz').onclick=openImport;
@@ -104,14 +109,17 @@ function renderBanks() {
   });
   root.querySelectorAll('[data-remove-bank]').forEach(button=>button.onclick=async()=>{
     const item=quizzes[Number(button.dataset.removeBank)];
-    if (!item || !window.confirm('删除「'+item.title+'」？此设备上的作答、错题和收藏也会清除。')) return;
+    if (!item || !window.confirm('删除「'+item.title+'」？此设备上的作答、错题、收藏和考试记录也会清除。')) return;
     button.disabled=true;
     try { await removeBank(item); }
     catch(error) { button.disabled=false; toast(error.message); return; }
     quizzes.splice(quizzes.indexOf(item),1);
     if (bankId===item.id) useBank(quizzes[0]);
     let message='题库已删除';
-    try { localStorage.removeItem('open-practice:'+item.id); }
+    try {
+      localStorage.removeItem('open-practice:'+item.id);
+      localStorage.removeItem(examStorageKey(item.id));
+    }
     catch { message='题库已删除，但浏览器未能清除作答记录'; }
     render();
     toast(message);
@@ -163,7 +171,7 @@ function currentQuestion() {
   const session=progress.session;
   return session ? questions.get(session.ids[session.index]) : null;
 }
-function explanationHTML(q,answer) {
+function explanationHTML(q,answer,showSelf=true) {
   const status={correct:'回答正确',incorrect:'这题需要再想一想',pending:'待核对 · 有内容未能自动确认',reviewed:'已展开参考解析'}[answer.status];
   const className=answer.status==='incorrect'?'bad':['pending','reviewed'].includes(answer.status)?'neutral':'';
   let correct = '';
@@ -172,7 +180,7 @@ function explanationHTML(q,answer) {
     if (!q.ungraded) correct=prefix+q.options[q.answer];
   } else if (hasBlanks(q)) {
     correct=q.answer.map((value,i)=>'[['+(i+1)+']] '+(value==null?'未识别到答案':blankAnswers(value).join(' 或 '))).join('\n');
-  } else if (q.type==='output' || q.type==='subjective') correct=q.answer;
+  } else if (q.type==='output' || q.type==='subjective') correct=q.type==='output' && q.answer===''?'（空输出）':q.answer;
   let html='<section class="feedback" aria-label="作答结果与解析"><div class="feedback-status '+className+'" role="status">'+(answer.status==='correct'?'✓ ':answer.status==='incorrect'?'↺ ':'↳ ')+status+'</div>';
   if (q.answerNote) correct=q.answerNote;
   if(correct) html+='<div class="answer-box"><small>参考答案</small><pre>'+esc(correct)+'</pre></div>';
@@ -189,7 +197,7 @@ function explanationHTML(q,answer) {
   if(q.issue) html+='<div class="notice">'+esc(q.issue)+'</div>';
   html+='<div class="explanation">'+q.explanation.map(part=>'<h3>'+esc(part.title)+'</h3><p>'+esc(part.text)+'</p>'+(part.code?codeBox(part.code,'解析中的代码'):'')).join('')+'</div>';
   if(q.reference) html+=codeBox(q.reference,'参考实现');
-  if (q.ungraded || q.type==='design' || q.type==='subjective' || q.type==='fill') html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
+  if (showSelf && (q.ungraded || q.type==='design' || q.type==='subjective' || q.type==='fill')) html+='<div class="self-check"><button class="button secondary" data-self="correct">我已掌握</button><button class="button secondary" data-self="incorrect">加入错题重练</button></div>';
   html+='</section>';
   return html;
 }
@@ -296,6 +304,15 @@ function render() {
   const hash=location.hash.slice(1)||'papers';
   const [view,arg]=hash.split('/');
   copyBlocks=[];
+  exam.stop();
+  const examRoute=['exam','exam-setup','exam-result'].includes(view);
+  shell.classList.toggle('exam-page',examRoute);
+  setMenuOpen(false);
+  if (examRoute) {
+    exam.render(view,arg);
+    window.scrollTo(0,0);
+    return;
+  }
   if(view==='papers')renderBanks();
   else if(view==='words')showWords(root,wordLists,wordState,openImport,toast);
   else if(['wrong','saved'].includes(view))renderCollection(view);
@@ -306,7 +323,6 @@ function render() {
   refreshSidebar(nav);
   const breadcrumbs={papers:'我的题库',words:'我的词汇表',wrong:bank.title+' / 错题本',saved:bank.title+' / 收藏夹',practice:progress.session?.name,summary:'本轮进度'};
   document.getElementById('breadcrumb').textContent=breadcrumbs[view]||'Open Practice';
-  setMenuOpen(false);
   window.scrollTo(0,0);
 }
 root.addEventListener('click',async event=>{

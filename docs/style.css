@@ -21,3 +21,25 @@
   .shell.menu-open .sidebar{visibility:visible}
   .shell.menu-open .sidebar-backdrop{display:block;position:fixed;inset:0;z-index:10;background:#15241c55;touch-action:none}
 }
+
+.shell.exam-page{display:block}
+.exam-page .sidebar,.exam-page .sidebar-backdrop,.exam-page .topbar,.exam-page .site-footer{display:none}
+.exam-shell .back-link{display:inline-block;margin-bottom:.85rem}
+.exam-setup{max-width:640px;margin:auto}
+#exam-form{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem;margin:1.5rem 0}
+#exam-minutes{width:6rem;padding:.6rem;border:1px solid var(--line);border-radius:7px;font:inherit}
+.exam-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem;padding:.85rem 1rem;background:var(--paper);border:1px solid var(--line);border-radius:12px;position:sticky;top:.4rem;z-index:3}
+.exam-top strong,.exam-setup h1,.exam-result h1{overflow-wrap:anywhere}
+.exam-top .button{white-space:nowrap}
+.exam-clock{display:grid;justify-items:center;white-space:nowrap;font-size:.72rem;color:var(--muted)}
+.exam-clock output{font-size:1.2rem;font-variant-numeric:tabular-nums;color:var(--green);font-weight:700}
+.exam-options{margin:1rem 0;padding:0;border:0;min-width:0}
+.exam-options legend{margin-bottom:.6rem}
+.exam-options .option{cursor:pointer;margin-bottom:.5rem}
+.exam-options input,.exam-no-output input{accent-color:var(--green)}
+.exam-no-output{display:block;margin:.65rem 0}
+.exam-result{margin-bottom:1.25rem}
+.nav-dot.exam-answered{background:#e2efe4;color:#164b2d}
+.nav-dot.exam-marked{position:relative}
+.nav-dot.exam-marked::after{content:"";position:absolute;right:3px;top:3px;width:6px;height:6px;border-radius:50%;background:#996507}
+@media(max-width:480px){.exam-top{gap:.5rem;padding:.7rem}.exam-top .button{padding-inline:.8rem}.exam-clock output{font-size:1rem}}
