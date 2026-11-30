@@ -1,0 +1,47 @@
+name: Publish Open Practice 2.0 RC2
+on:
+  push:
+    branches: ['publish/2.0-rc.2']
+    paths: ['.github/workflows/publish-2.0-rc.2.yml']
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ace09f7a74e6c7271eaf6a2beb51e61b39031de5'
+          persist-credentials: false
+      - name: Verify and package downloads
+        run: |
+          set -euo pipefail
+          sha256sum --check <<'SUMS'
+          844cab05fe6b65cd652f2c0bd3f867395650413bd2c72b3eb7f013e812c875ac  OpenPractice.apk
+          57a1120c4a5291ed7833f17d1057dd73c15f74b343fc38dc28195014e1e559ef  OpenPractice-Offline.html
+          SUMS
+          unzip -p OpenPractice.apk assets/practice.html | cmp - OpenPractice-Offline.html
+          zip -q -X OpenPractice-2.0-Android.zip OpenPractice.apk
+      - name: Publish with attachments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
+          侧栏「管理进度」旁新增「隐私与安全」。网页、离线 HTML 和 Android 版都能阅读隐私声明与安全使用协议。内容包括本机存储、联网请求、导出与删除、备份保护及漏洞报告。这个入口可以离线打开。
+
+          ### 下载
+
+          - **OpenPractice-Offline.html**　下载后用浏览器打开。
+          - **OpenPractice.apk**　适用于 Android 8 及以上的预览安装包。
+          - **OpenPractice-2.0-Android.zip**　直接下载 APK 遇到问题时，下载 ZIP 后解压安装。
+          
+          Android 包使用预览签名。若手机已经安装旧版，请先在旧版「管理进度 → 备份与恢复」导出全量备份。若遇到签名冲突，确认备份已保存后再卸载旧版、安装新版并恢复数据。
+          NOTES
+          gh release create v2.0-rc.2 --repo ydsgFlash/open-practice --target ace09f7a74e6c7271eaf6a2beb51e61b39031de5 \
+            --title 'Open Practice 2.0 RC2 · 隐私与安全' --prerelease \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            OpenPractice-Offline.html OpenPractice.apk OpenPractice-2.0-Android.zip
