@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f8f8fb">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="导入题库或词汇表，按库练题、背单词与测试拼写。">
   <title>Open Practice 刷题室</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -17,6 +17,7 @@
     <symbol id="i-wrong" viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 1.8 7.2 M4 5.5V11h5.5 M12 8v5l3 1.5"/></symbol>
     <symbol id="i-saved" viewBox="0 0 24 24"><path d="M6 4.5h12v16L12 17l-6 3.5z"/></symbol>
     <symbol id="i-pen" viewBox="0 0 24 24"><path d="M14.5 5.5l4 4 M4 20l4.8-1.2L20 7.5a1.8 1.8 0 0 0 0-2.5l-1-1a1.8 1.8 0 0 0-2.5 0L5.2 15.2z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2 M9 2h6 M12 2v3 M18 6l1.5-1.5"/></symbol>
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 18.5V6c0-1.7 1-2.5 2.5-2.5H19v14H7c-4 0-4 4 0 4h12 M8 4v13 M11 8h5 M11 11h4"/></symbol>
     <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
@@ -40,7 +41,7 @@
     </aside>
     <div class="sidebar-backdrop" aria-hidden="true"></div>
     <div class="body-area">
-      <header class="topbar"><button id="menu-btn" class="icon-button" aria-controls="sidebar" aria-label="展开导航" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button><div class="crumb"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg><span id="breadcrumb">我的题库</span></div><button id="open-import" class="button primary"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>导入文件</button></header>
+      <header class="topbar"><button id="menu-btn" class="icon-button" aria-controls="sidebar" aria-label="展开导航" aria-expanded="false"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-menu"/></svg></button><div class="crumb"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-folder"/></svg><span id="breadcrumb">我的题库</span></div><button id="open-import" class="button secondary"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg>导入文件</button></header>
       <main id="main" tabindex="-1"><div class="loading">正在载入题库…</div></main>
       <footer class="site-footer"><button class="text-btn" id="mobile-install">安装到桌面</button><span id="offline-state" role="status">正在准备离线题库…</span></footer>
       <dialog id="install-panel"><form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form><h2>安装到桌面</h2><p>Android 可在 Chrome 菜单中选择「添加到主屏幕」或「安装应用」。</p><p>iPhone 可在 Safari 的分享菜单中选择「添加到主屏幕」。</p><p>首次打开时保持联网，等页面显示「本机已缓存题库」再离线使用。</p></dialog>

@@ -172,9 +172,9 @@ export function createExamView({root, quizzes, escape, types, codeBox, explanati
       '<div class="exam-clock"><span>剩余时间</span><output id="exam-clock" role="timer" aria-live="off"></output></div>'+
       '<button class="button primary" id="exam-submit">交卷</button></div>'+
       '<div class="practice-layout"><div><article class="question-card">'+questionHTML(q,item)+
-      '<div id="exam-input">'+examInput(q,value)+'</div><div class="input-actions">'+
-      '<button class="button secondary" id="exam-clear">清除本题答案</button>'+
-      '<button class="button secondary" id="exam-mark"></button></div></article>'+
+      '<div id="exam-input">'+examInput(q,value)+'</div><div class="question-foot question-tools">'+
+      '<button class="tool-action" id="exam-clear">清除本题答案</button>'+
+      '<button class="tool-action" id="exam-mark"></button></div></article>'+
       '<div class="practice-actions"><button class="button secondary" id="exam-prev" '+(attempt.index?'':'disabled')+'>← 上一题</button>'+
       '<button class="button secondary" id="exam-next" '+(attempt.index===questions.length-1?'disabled':'')+'>下一题 →</button></div></div>'+
       '<aside class="navigator"><h3>答题卡</h3><p id="exam-count" class="nav-progress"></p><div id="exam-dots"></div>'+

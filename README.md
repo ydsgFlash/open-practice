@@ -2,12 +2,18 @@
 
 Open Practice 是一个离线学习工具。在网页或 Android 应用内导入自己的题库、词汇表，就能按库练题、背单词或测试拼写。无需账号，文件保存在当前设备。
 
+## 2.0 界面更新
+
+网页、离线 HTML 和 Android 共用白底界面。刷题时，题干下方直接显示选项或输入框。「收藏」和「没把握」集中在题目底部。手机上题目占满可用阅读宽度，答题卡位于翻题按钮下方。考试时，剩余时间和交卷按钮固定在顶部。
+
+从 1.8 网页版升级，在原网址使用原浏览器即可接续进度。Android 预览包每次构建的签名不同。**安装新版预览包前，请在旧版的「管理进度 → 备份与恢复」导出全量备份**。若系统提示签名冲突，请确认备份已保存，再卸载旧版、安装新版并恢复备份。
+
 ## 直接下载
 
 | 想怎么用 | 下载 |
 |---|---|
-| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice-Offline.html) |
-| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](https://github.com/ydsgFlash/open-practice/raw/refs/heads/main/OpenPractice.apk) |
+| 在电脑或手机浏览器离线刷题 | [下载 OpenPractice-Offline.html](OpenPractice-Offline.html?raw=true) |
+| 在 Android 8 或更新版本上安装应用 | [下载 OpenPractice.apk](OpenPractice.apk?raw=true) |
 
 下载 HTML 后用浏览器打开；Android 下载 APK 后安装。首页的 **＋ 导入文件** 可直接选择原始试题文档，也可以粘贴题目原文。两种版本都可在断网时首次打开、导入和学习。
 
@@ -106,6 +112,12 @@ design 综合设计：reference 写可供自评的完整参考解法。
 ```text
 请把材料中的词和短语整理为 Open Practice 词表，保留原意。只输出 UTF-8 JSON 对象，格式为 {"title":"词表名称","words":[{"word":"英文单词或短语","meaning":"对应的中文释义","example":"例句"}]}。每条必须有 word 和 meaning；没有例句可省略 example。合并完全重复项，保留不同词义，遇到无法辨认的词先向我确认。
 ```
+
+## 2.0 正式发布准备
+
+候选版的网页与 APK 使用同一份离线界面。Android 构建编号为 11。GitHub Actions 的 `OpenPractice-Android` 产物含已签名的预览包和供维护者签名的 `open-practice-unsigned.apk`。正式发布前，用项目长期保管的签名密钥签署后者，再用 `apksigner verify --verbose --print-certs` 核对签名。请在 Android 真机上检查安装、离线启动、文件导入及备份恢复。
+
+正式版验收后，用正式签名包更新仓库中的 `OpenPractice.apk`，在同一提交上创建 `v2.0` Release，并附上该 APK 和 `OpenPractice-Offline.html`。手机用户可直接下载 Release 附件。
 
 ## 本地开发
 

@@ -51,7 +51,15 @@ with sync_playwright() as p:
   upload('example.json',json.dumps(q),'2 道题')
   upload('example.json',json.dumps(q),'已在资料库中')
   upload('bad.json','{"answers":{}}','管理进度')
-  page.locator('.paper-card').filter(has_text='期末复习').get_by_role('button',name='刷题模式').click();page.locator('[data-choice="1"]').click()
+  page.locator('.paper-card').filter(has_text='期末复习').get_by_role('button',name='刷题模式').click()
+  def check_answer_layout(answer,tools):
+   for width in (320,390,768,1024,1440):
+    page.set_viewport_size({'width':width,'height':844})
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
+    assert page.locator(answer).bounding_box()['y'] < page.locator(tools).bounding_box()['y'],width
+   page.set_viewport_size({'width':390,'height':844})
+  check_answer_layout('.options','#mark-unsure')
+  page.locator('[data-choice="1"]').click()
   expect(page.locator('.feedback')).to_contain_text('一加一等于二')
   page.locator('#next').click();page.reload();expect(page.locator('.q-stem')).to_have_text('真的吗？')
   page.goto(url+'#papers')
@@ -151,6 +159,7 @@ with sync_playwright() as p:
   page.get_by_role('button',name='开始考试').click()
   expect(page.locator('#exam-clock')).to_have_text('02:00')
   assert not page.locator('.feedback').count()
+  check_answer_layout('#exam-input','#exam-mark')
   page.locator('[name="exam-option"][value="0"]').check()
   page.locator('[name="exam-option"][value="1"]').check()
   page.locator('#exam-mark').click()
