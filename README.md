@@ -6,13 +6,13 @@
 
 ## 下载
 
-当前公开版本为 **2.0 RC2（预发布版）**。电脑和手机浏览器都可以直接打开离线 HTML，Android 也可以安装独立应用。[查看版本说明和全部附件](https://github.com/ydsgFlash/open-practice/releases/tag/v2.0-rc.2)
+当前公开版本为 **2.0**。电脑和手机浏览器都可以直接打开离线 HTML，Android 也可以安装独立应用。[查看版本说明和全部附件](https://github.com/ydsgFlash/open-practice/releases/latest)
 
 | 使用方式 | 下载 | 下载后怎么用 |
 | --- | --- | --- |
-| 浏览器离线使用 | [离线网页版 HTML](https://github.com/ydsgFlash/open-practice/releases/download/v2.0-rc.2/OpenPractice-Offline.html) | 用浏览器打开文件，首次使用也可断网。 |
-| Android 8 及以上 | [Android 预览 APK](https://github.com/ydsgFlash/open-practice/releases/download/v2.0-rc.2/OpenPractice.apk) | 在手机的「下载」目录打开安装包。 |
-| 手机下载 APK 卡在 100% | [Android ZIP 压缩包](https://github.com/ydsgFlash/open-practice/releases/download/v2.0-rc.2/OpenPractice-2.0-Android.zip) | 解压后安装其中的 `OpenPractice.apk`，与上一行是同一份安装包。 |
+| 浏览器离线使用 | [离线网页版 HTML](https://github.com/ydsgFlash/open-practice/releases/latest/download/OpenPractice-Offline.html) | 用浏览器打开文件，首次使用也可断网。 |
+| Android 8 及以上 | [Android 预览 APK](https://github.com/ydsgFlash/open-practice/releases/latest/download/OpenPractice.apk) | 在手机的「下载」目录打开安装包。 |
+| 手机下载 APK 卡在 100% | [Android ZIP 压缩包](https://github.com/ydsgFlash/open-practice/releases/latest/download/OpenPractice-2.0-Android.zip) | 解压后安装其中的 `OpenPractice.apk`，与上一行是同一份安装包。 |
 
 **已安装旧版 Android 应用？** 请先在旧版的「管理进度 → 备份与恢复」导出全量备份。预览包的签名随构建变化。如果手机提示签名冲突，确认备份文件已保存后再卸载旧版，安装新版后恢复备份。
 
@@ -121,7 +121,7 @@ take notes,记笔记,I take notes when I read.
 
 ## 安全与隐私
 
-本说明适用于本仓库发布的 Open Practice 2.0 RC2 网页、离线 HTML 和 Android 应用。 在应用侧栏「管理进度」旁打开「隐私与安全」，即可离线查看隐私声明和安全使用协议。
+本说明适用于本仓库发布的 Open Practice 2.0 网页、离线 HTML 和 Android 应用。 在应用侧栏「管理进度」旁打开「隐私与安全」，即可离线查看隐私声明和安全使用协议。
 
 ### 数据保存在哪里
 
@@ -137,7 +137,7 @@ take notes,记笔记,I take notes when I read.
 
 - **含远程图片的题库**。在联网的浏览器中，题库 JSON 如果引用了外部图片，显示该题时可能向图片服务器发出请求，暴露 IP 地址等连接信息。对陌生来源的题库，优先使用纯文字版本或断网打开离线 HTML。
 - **备份和共享设备**。拿到明文备份的人可以查看其中的记录。把备份放在自己控制的位置，避免上传到公开仓库、公开网盘链接或公开讨论区。共用电脑上请使用自己的浏览器配置。
-- **安装包与升级**。从本仓库 Releases 下载 APK。2.0 RC2 使用预览签名，旧版若提示签名不兼容，请先保存全量备份，再卸载旧版并恢复备份。
+- **安装包与升级**。从本仓库 Releases 下载 APK。2.0 的 Android 安装包使用预览签名，旧版若提示签名不兼容，请先保存全量备份，再卸载旧版并恢复备份。
 - **本地考试的适用范围**。题目、答案和计分逻辑都在设备上，考试模式适合个人模拟。正式监考或需要防篡改的考试应使用有相应管控的系统。
 
 ### 导出与删除
@@ -157,7 +157,7 @@ node scripts/check.mjs
 python3 -m http.server 8000 --directory docs
 ```
 
-打开 `http://localhost:8000` 即可访问。要复现 2.0 RC2 的构建，请检出标签 `v2.0-rc.2`。
+打开 `http://localhost:8000` 即可访问。要复现 2.0 的构建，请检出标签 `v2.0.0`。
 
 | 目标 | 做法 |
 | --- | --- |
